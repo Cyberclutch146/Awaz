@@ -16,6 +16,7 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D8 | The PRD is followed in its corrected form (see "PRD corrections" below). | 2026-12-08 |
 | D9 | Part 1 is planned task by task. Later parts are milestone-level and each gets its own interview before it is detailed. | 2026-12-08 |
 | D10 | Claude interviews the owner before each part and before any non-trivial or off-plan change. Trivial fixes and tasks already specified in a plan proceed without one. | 2026-12-08 |
+| D11 | The surreal motif is a painted, Magritte-like picture (hill, lone window, disc) on the welcome screen, recording intro, practice intro, empty states and web not-found pages. The listening and recording screens keep the line version, as the microphone meter. Claude generates the pictures with Spline and chooses. Replaces the "no generated images" rule for those places. Made at Checkpoint A. | 2026-12-08 |
 
 Add a row here whenever an interview settles something new.
 

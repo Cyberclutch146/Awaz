@@ -7,12 +7,16 @@ Confirmed by the owner on 2026-12-08. This file wins over any skill's default ta
 - **Product.** Awaz lets a person whose speech is hard to understand report an emergency to 112 by saying a few words.
 - **Character.** Steady, blunt, legible. Never alarmist, never cute.
 - **World.** Public-safety signage and emergency equipment: wayfinding signs, the labelled switch on a fire panel, ambulance livery. Things made to be read once, fast, by someone under stress.
-- **Moments.** (1) The confirmation message, set very large. The message is the hero, not the button. (2) The voice hill (below), which is also the microphone level meter.
+- **Moments.** (1) The confirmation message, set very large. The message is the hero, not the button. (2) The voice hill (below): a painted picture where the app is calm, and a line drawing as the microphone level meter.
 - **Signature.** The "what I heard" strip: each recognised phrase is a chip, and selecting a chip marks the line of the message it produced. Used on the confirm screen, the caregiver page and the dispatcher console. Nowhere else.
 
 ## The surreal hint: the voice hill
 
-One motif, used sparingly. A landscape drawn by the user's own voice, with one out-of-place object in it.
+One motif, used sparingly. A landscape drawn by the user's own voice, with one out-of-place object in it. It has two forms.
+
+**The picture** (D11): a painted surreal scene in the manner of Magritte. A calm hill under a wide sky, one lit window standing alone with no house, and the disc low on the horizon. Matte paint, real light and texture, no people, no text in the image. Used on the welcome screen, enrolment intro, practice intro, empty states and the web not-found / expired-link / empty-queue states. Wherever a plan says "the hill as a still", it means this picture.
+
+**The line drawing:** the live level meter on the listening and recording screens. The rest of this section describes it.
 
 - **Contours.** Seven thin horizontal lines. While the user speaks, the lines rise into a ridge whose height follows the microphone level. When the app recognises a phrase, the lines flatten into evenly spaced rules, like ruled paper, and the recognised words sit on them. Unclear sound becomes a readable line: that is the product, drawn.
 - **The disc.** A flat circle low on the horizon, one third hidden behind the front ridge. Its colour is the state: neutral when idle, blue while listening, green when understood, amber when unsure.
@@ -20,9 +24,9 @@ One motif, used sparingly. A landscape drawn by the user's own voice, with one o
 
 Rules for the motif:
 
-- Geometry only: lines, one circle, one rectangle. No gradients, glow, blur, grain, particles or generated images.
+- The line drawing is geometry only: lines, one circle, one rectangle. No gradients, glow, blur, grain or particles.
 - Flat fills from the tokens. Stroke width 1.5.
-- **Allowed:** welcome screen, enrolment intro and recording, the listening screen (where it is the live level meter), practice intro, empty states, and the web not-found / expired-link / empty-queue states.
+- **Allowed:** the places listed above for the picture and the line drawing, and nowhere else.
 - **Never:** confirm, sending, active incident, forms, settings, the dispatcher report card, or anywhere a person is reading facts in a hurry.
 - With "remove animations" on, the hill does not move: lines stay flat and a plain level bar shows the microphone level.
 
