@@ -14,7 +14,7 @@ Confirmed by the owner on 2026-12-08. This file wins over any skill's default ta
 
 One motif, used sparingly. A landscape drawn by the user's own voice, with one out-of-place object in it. It has two forms.
 
-**The picture** (D11): a painted surreal scene in the manner of Magritte. A calm hill under a wide sky, one lit window standing alone with no house, and the disc low on the horizon. Matte paint, real light and texture, no people, no text in the image. Used on the welcome screen, enrolment intro, practice intro, empty states and the web not-found / expired-link / empty-queue states. Wherever a plan says "the hill as a still", it means this picture.
+**The picture** (D11): a painted surreal scene in the manner of Magritte. A calm hill under a wide sky, one lit window standing alone with no house, and the disc low on the horizon. Matte paint, real light and texture, no people, no text in the image. Used on the welcome screen, enrolment intro, practice intro, empty states and the web not-found / expired-link / empty-queue states. Wherever a plan says "the hill as a still", it means this picture. Its window is always lit. Day sky in the light theme, night sky in the dark one; painted by `scripts/paint-scene.py`.
 
 **The line drawing:** the live level meter on the listening and recording screens. The rest of this section describes it.
 

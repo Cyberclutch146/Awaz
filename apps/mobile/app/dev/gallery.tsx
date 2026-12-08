@@ -8,7 +8,7 @@ import { useMockLevel } from '../../src/dev/useMockLevel';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import {
-  Banner, Button, Card, Chip, Field, Icon, Screen, Sheet, StatusRow, Text, Tile, TopBar, VoiceHill, type HillState, type IconName,
+  Banner, Button, Card, Chip, Field, HillStill, Icon,Screen, Sheet, StatusRow, Text, Tile, TopBar, VoiceHill, type HillState, type IconName,
 } from '../../src/ui';
 
 const hillStates: HillState[] = ['idle', 'listening', 'understood', 'unsure'];
@@ -74,6 +74,10 @@ export default function Gallery() {
           <Chip key={l} label={locales[l].nativeName} selected={locale === l} onPress={() => setLocale(l)} />
         ))}
       </Row>
+
+      <Section title="Picture">
+        <HillStill />
+      </Section>
 
       {hillStates.map((state) => (
         <Section key={state} title={state}>
