@@ -11,3 +11,4 @@ export * from './StatusRow';
 export * from './Text';
 export * from './Tile';
 export * from './TopBar';
+export * from './VoiceHill';

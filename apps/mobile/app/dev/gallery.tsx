@@ -1,14 +1,17 @@
 // Dev only: every primitive in every variant. Exempt from the t() rule.
-// ?locale=bn and ?theme=dark preset the switches for screenshots.
+// ?locale=bn and ?theme=dark preset the switches for screenshots; ?hill=listening shows one hill alone, with a button to step its state.
 import { grid, locales, space, type as scale, type Locale, type Theme } from '@awaz/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
+import { useMockLevel } from '../../src/dev/useMockLevel';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import {
-  Banner, Button, Card, Chip, Field, Icon, Screen, Sheet, StatusRow, Text, Tile, TopBar, type IconName,
+  Banner, Button, Card, Chip, Field, Icon, Screen, Sheet, StatusRow, Text, Tile, TopBar, VoiceHill, type HillState, type IconName,
 } from '../../src/ui';
+
+const hillStates: HillState[] = ['idle', 'listening', 'understood', 'unsure'];
 
 const Row = ({ children }: { children: ReactNode }) => (
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[12] }}>{children}</View>
@@ -24,7 +27,9 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 export default function Gallery() {
-  const params = useLocalSearchParams<{ locale?: Locale; theme?: Theme }>();
+  const params = useLocalSearchParams<{ locale?: Locale; theme?: Theme; hill?: HillState }>();
+  const level = useMockLevel();
+  const [step, setStep] = useState(0);
   const { locale, setLocale, t } = useLocale();
   const { scheme, setOverride } = useTheme();
   const [sends, setSends] = useState(0);
@@ -43,8 +48,24 @@ export default function Gallery() {
   // Three columns split words at large text sizes (plan 1.9).
   const columns = useWindowDimensions().fontScale >= 1.5 ? 2 : 3;
 
+  const top = <TopBar title="Gallery" />;
+  const footer = <Button variant="sos" size="emergency" label={t('action.send')} onPress={() => setSends((n) => n + 1)} />;
+
+  if (params.hill) {
+    const hill = hillStates[(hillStates.indexOf(params.hill) + step) % hillStates.length];
+    return (
+      <Screen top={top} footer={footer}>
+        <Section title={hill}>
+          <VoiceHill level={level} state={hill} windowLit={hill === 'listening'} height={220} />
+        </Section>
+        <Button variant="neutral" label="Next state" onPress={() => setStep((n) => n + 1)} />
+        <Text role="body">Send pressed {sends} times</Text>
+      </Screen>
+    );
+  }
+
   return (
-    <Screen top={<TopBar title="Gallery" />} footer={<Button variant="sos" size="emergency" label={t('action.send')} onPress={() => setSends((n) => n + 1)} />}>
+    <Screen top={top} footer={footer}>
       <Row>
         {(['light', 'dark'] as const).map((s) => (
           <Chip key={s} label={s} selected={scheme === s} onPress={() => setOverride(s)} />
@@ -53,6 +74,12 @@ export default function Gallery() {
           <Chip key={l} label={locales[l].nativeName} selected={locale === l} onPress={() => setLocale(l)} />
         ))}
       </Row>
+
+      {hillStates.map((state) => (
+        <Section key={state} title={state}>
+          <VoiceHill level={level} state={state} windowLit={state === 'listening'} height={220} />
+        </Section>
+      ))}
 
       <Section title={t('phrase.chest_pain')}>
         {(Object.keys(scale) as (keyof typeof scale)[]).map((role) => (
