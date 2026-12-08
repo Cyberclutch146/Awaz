@@ -17,9 +17,9 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D9 | Part 1 is planned task by task. Later parts are milestone-level and each gets its own interview before it is detailed. | 2026-12-08 |
 | D10 | Claude interviews the owner before each part and before any non-trivial or off-plan change. Trivial fixes and tasks already specified in a plan proceed without one. | 2026-12-08 |
 | D11 | The surreal motif is a painted, Magritte-like picture (hill, lone window, disc) on the welcome screen, recording intro, practice intro, empty states and web not-found pages. The listening and recording screens keep the line version, as the microphone meter. Claude makes the pictures and chooses: painted in code by `scripts/paint-scene.py`, because Spline and Canva could not be reached; the owner approved the result. Replaces the "no generated images" rule for those places. Made at Checkpoint A. | 2026-12-08 |
+| D12 | The owner weighed shipping a PWA first and kept the native Android app. The plan is unchanged. | 2026-12-08 |
 
 Add a row here whenever an interview settles something new.
-
 ## PRD corrections (D8)
 
 | PRD location | As written | Corrected |
@@ -39,7 +39,7 @@ Add a row here whenever an interview settles something new.
 
 | Part | File | What it delivers | Depth | Status |
 |---|---|---|---|---|
-| 1 | `01-ui.md` | UI skeleton: Android app, caregiver page, dispatcher console, on mock data | Task by task | Not started |
+| 1 | `01-ui.md` | UI skeleton: Android app, caregiver page, dispatcher console, on mock data | Task by task | In progress: 1.1 to 1.6 and Checkpoint A done, next is 1.7 |
 | 2 | `02-report-schema.md` | Report schema, slot filler, message templates in three languages | Milestones | Needs interview |
 | 3 | `03-native-sms-call.md` | Kotlin module: SMS from the SIM, call, speaker; delivery with retry | Milestones | Needs interview |
 | 4 | `04-enrolment-tier1.md` | Real recording, quality checks, Tier 1 recogniser (server first, then on device) | Milestones | Needs interview |
@@ -84,3 +84,15 @@ Task 1.1, 2026-12-08.
 - Shared: vitest 5.1.2, TypeScript 7.0.2.
 - Metro resolves `@awaz/shared` with pnpm's default linker; no `.npmrc` needed. `expo-doctor` passed 20/20.
 - **Expo Go** is in use: it supports SDK 58 and runs on `medium_phone` (API 36). The emulator needed SVM Mode enabled in the BIOS.
+
+## Open items (as of 2026-12-08)
+
+Not fixed, because no task covered them. Take each up with the task or part it names.
+
+- Nothing has run on a physical phone. The listening hill drew at 30 to 40 ms a frame in Expo Go on the emulator; measure on a release build (Part 8, sooner if a phone is available).
+- TalkBack has been checked only through the accessibility tree, never by ear (task 1.5 onwards).
+- Bengali and Hindi strings need a native speaker. Some Hindi lines from the PRD show both genders with a slash.
+- The root `android/` entry in `.gitignore` will also hide `apps/mobile/modules/awaz-native/android` (Part 3).
+- No app icon yet.
+- The picture-grid icons for "I fell" and "accident" are weak (task 1.9).
+- The no-response timeout does not fire from the picture grid (state machine; check against PRD before Stage B ends).
