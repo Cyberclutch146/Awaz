@@ -1,0 +1,2 @@
+// Placeholder until tasks 1.2 to 1.4 add tokens, strings and fixtures.
+export const placeholder = 'Awaz shared package is connected';

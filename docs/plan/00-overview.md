@@ -76,4 +76,10 @@ Awaz/
 
 ## Environment log
 
-Task 1.1 fills this in: installed versions, whether Expo Go or a dev build is used, and anything that had to be worked around.
+Task 1.1, 2026-12-08.
+
+- Mobile: expo 58.1.1, expo-router 58.0.34, react-native 0.88.1, react 19.3.0, TypeScript 6.0.3, ESLint 9.39.5.
+- Web: next 16.5.1, react 19.3.1, tailwindcss 4.3.3, TypeScript 5.9.3, ESLint 10.16.0 (pnpm warns that eslint-config-next's plugins expect 9; lint runs).
+- Shared: vitest 5.1.2, TypeScript 7.0.2.
+- Metro resolves `@awaz/shared` with pnpm's default linker; no `.npmrc` needed. `expo-doctor` passed 20/20.
+- **Expo Go** is in use: it supports SDK 58 and runs on `medium_phone` (API 36). The emulator needed SVM Mode enabled in the BIOS.

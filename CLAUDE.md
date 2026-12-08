@@ -57,4 +57,15 @@ Anthropic's `frontend-design` skill is not installed.
 
 ## Commands
 
-Filled in by task 1.1 with the real commands for install, the app, the site, type checking, tests and lint.
+Run from the repo root.
+
+| What | Command |
+|---|---|
+| Install | `pnpm install` |
+| App (starts Metro, opens on the emulator) | `pnpm --filter mobile android` |
+| Site at localhost:3000 | `pnpm --filter web dev` |
+| Type check | `pnpm typecheck` |
+| Tests | `pnpm test` |
+| Lint | `pnpm lint` |
+
+Add Expo packages with `npx expo install <name>` from `apps/mobile`.

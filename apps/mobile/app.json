@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Awaz",
+    "slug": "awaz",
+    "scheme": "awaz",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "app.awaz.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ]
+  }
+}
