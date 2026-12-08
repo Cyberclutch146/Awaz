@@ -47,7 +47,6 @@ export function Touchable(props: Props) {
         flexGrow: grow ? 1 : 0,
         flexBasis: grow ? 0 : 'auto',
         alignSelf: hug ? 'flex-start' : 'stretch',
-        opacity: disabled ? 0.4 : 1,
         transform: [{ scale: pressed && !reduced ? 0.98 : 1 }],
         transitionProperty: 'transform',
         transitionDuration: motion.press,

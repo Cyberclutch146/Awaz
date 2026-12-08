@@ -22,14 +22,17 @@ export function Button({ label, onPress, variant = 'action', size = 'standard', 
   const { colors } = useTheme();
   const emergency = size === 'emergency';
   const primary = variant === 'sos' || variant === 'action';
-  const tone: Tone = variant === 'sos' ? 'onSos' : variant === 'action' ? 'onAction' : 'primary';
+  const tone: Tone = disabled ? 'muted' : variant === 'sos' ? 'onSos' : variant === 'action' ? 'onAction' : 'primary';
 
-  const fill = {
-    sos: { backgroundColor: colors.sos },
-    action: { backgroundColor: colors.action },
-    neutral: { backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.hairline },
-    quiet: {},
-  }[variant];
+  // Disabled is a flat step with a muted label, not a fade: fading made the label unreadable in dark.
+  const fill = disabled
+    ? { backgroundColor: variant === 'quiet' ? undefined : colors.raised }
+    : {
+        sos: { backgroundColor: colors.sos },
+        action: { backgroundColor: colors.action },
+        neutral: { backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.hairline },
+        quiet: {},
+      }[variant];
 
   return (
     <Touchable

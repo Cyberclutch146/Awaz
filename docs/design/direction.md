@@ -42,7 +42,7 @@ Neutral graphite surfaces. Colour means something or it is absent. The meanings 
 | `hairline` | text at 10% | text at 10% | Borders, dividers |
 | `text` | `#171717` | `#EDEDED` | Primary text |
 | `textSecondary` | `#4A4A4A` | `#B4B4B8` | Supporting text |
-| `textMuted` | `#6B6B6B` | `#8E8E94` | Meta and captions only |
+| `textMuted` | `#6B6B6B` | `#8E8E94` | Meta, captions and disabled button labels |
 | `action` | `#171717` | `#EDEDED` | Ordinary primary buttons |
 | `onAction` | `#FFFFFF` | `#141415` | Label on `action` |
 | `sos` | `#C8102E` | `#C8102E` | SOS and Send only |
