@@ -44,5 +44,6 @@
   "action.next": "পরবর্তী",
   "action.save": "সেভ করুন",
   "action.yes": "হ্যাঁ",
-  "action.no": "না"
+  "action.no": "না",
+  "action.close": "বন্ধ করুন"
 }

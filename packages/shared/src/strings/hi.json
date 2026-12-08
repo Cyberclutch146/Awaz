@@ -44,5 +44,6 @@
   "action.next": "आगे",
   "action.save": "सेव करें",
   "action.yes": "हाँ",
-  "action.no": "नहीं"
+  "action.no": "नहीं",
+  "action.close": "बंद करें"
 }

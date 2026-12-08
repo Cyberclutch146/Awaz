@@ -44,5 +44,6 @@
   "action.next": "Next",
   "action.save": "Save",
   "action.yes": "Yes",
-  "action.no": "No"
+  "action.no": "No",
+  "action.close": "Close"
 }
