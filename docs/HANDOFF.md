@@ -6,7 +6,7 @@ Read this to resume Part 1. The plan (`docs/plan/01-ui.md`) stays the authority;
 
 - Branch `part-1-ui`. Nothing is pushed.
 - Done: tasks 1.1 to 1.8 and Checkpoint A.
-- Next: **1.9, the picture grid**. Checkpoint B comes after 1.12.
+- Next: **the review fixes in `docs/plan/01a-review-fixes.md`** (R1 to R10), from `docs/REVIEW.md`. Then 1.9, the picture grid. Checkpoint B comes after 1.12.
 - Type check, lint and 76 tests passed at `cbf5216`.
 
 ## What 1.7 and 1.8 added
