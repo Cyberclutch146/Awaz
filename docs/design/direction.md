@@ -33,7 +33,7 @@ Neutral graphite surfaces. Colour means something or it is absent. The meanings 
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `bg` | `#FAFAFA` | `#141415` | Page |
-| `surface` | `#FFFFFF` | `#19191B` | Cards, sheets |
+| `surface` | `#FFFFFF` | `#18181A` | Cards, sheets |
 | `raised` | `#F1F1F2` | `#232325` | Inputs, pressed rows, chips |
 | `hairline` | text at 10% | text at 10% | Borders, dividers |
 | `text` | `#171717` | `#EDEDED` | Primary text |
@@ -44,8 +44,8 @@ Neutral graphite surfaces. Colour means something or it is absent. The meanings 
 | `sos` | `#C8102E` | `#C8102E` | SOS and Send only |
 | `sosPressed` | `#A50D26` | `#A50D26` | Pressed state of the above |
 | `onSos` | `#FFFFFF` | `#FFFFFF` | Label on `sos` |
-| `ok` | `#15803D` | `#4CC38A` | Delivered, acknowledged, understood |
-| `warn` | `#B45309` | `#F2A93B` | Retrying, unsure, needs attention |
+| `ok` | `#147F3C` | `#4CC38A` | Delivered, acknowledged, understood |
+| `warn` | `#B35208` | `#F2A93B` | Retrying, unsure, needs attention |
 | `info` | `#1D4ED8` | `#8AB4FF` | Listening, links, focus ring |
 
 - **Red is reserved.** `sos` appears on the SOS control and the Send button and nowhere else. Cancel, delete and errors are never red: Cancel is neutral, errors use `warn` with an icon and words.
