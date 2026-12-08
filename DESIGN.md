@@ -113,14 +113,14 @@ Controls 12, cards and tiles 16, sheet top corners 28.
 
 All are in `apps/mobile/src/ui`. Screens use these for text and touch. `/dev/gallery` shows each one.
 
-- **Button:** `sos`, `action`, `neutral`, `quiet`; 64 or 96 high. Disabled is a flat `raised` step with a muted label, never faded.
+- **Button:** `sos`, `action`, `neutral`, `quiet`; 64 or 96 high. Disabled is a flat `raised` step with a muted label, never faded. The `slab` size is the SOS control on home: radius 16, the lower 45% of the screen, a `display` label over a `title` hint.
 - **Press (all touchables):** scale 0.98 over 120 ms plus Android ripple; a second press within 600 ms is ignored.
 - **Tile:** icon at 40 over a wrapping label. Selected: 2 px ink border and a green tick.
-- **Chip:** hugs its label. Selected: 2 px ink border.
+- **Chip:** hugs its label. Selected: 2 px ink border. Without `onPress` it is a plain label, not a button.
 - **Card:** `surface` with a hairline. Never nested.
 - **Field:** 2 px outline, muted at rest, blue focused, amber with icon and words on error.
 - **StatusRow:** channel icon, name, then status icon and word in its tone; optional retry button.
-- **Banner:** full-width `raised` strip with icon and label.
+- **Banner:** full-width `raised` strip with icon and label; optional text action.
 - **Sheet:** closes on system Back and outside tap.
 - **TopBar:** title and Back.
 - **VoiceHill:** the line drawing and microphone meter, on listening and recording only. Sits on `bg`. With animations removed it shows a level bar.

@@ -91,6 +91,7 @@ Not fixed, because no task covered them. Take each up with the task or part it n
 
 - Nothing has run on a physical phone. The listening hill drew at 30 to 40 ms a frame in Expo Go on the emulator; measure on a release build (Part 8, sooner if a phone is available).
 - TalkBack has been checked only through the accessibility tree, never by ear (task 1.5 onwards).
+- The plan does not say what system Back does on the picture grid, whether heard phrases show as selected there (task 1.9), or which message to show for grid choices (task 1.10). See `docs/HANDOFF.md`.
 - Bengali and Hindi strings need a native speaker. Some Hindi lines from the PRD show both genders with a slash.
 - The root `android/` entry in `.gitignore` will also hide `apps/mobile/modules/awaz-native/android` (Part 3).
 - No app icon yet.
