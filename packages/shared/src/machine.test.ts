@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { deliveryPresets } from './fixtures/channels';
+import { eventsTo } from './fixtures/jump';
 import { makeReport } from './fixtures/incidents';
 import { messages } from './fixtures/messages';
 import { scenarios } from './fixtures/scenarios';
@@ -98,4 +99,13 @@ test('stand-in messages use +/-, never ±, and say who sent them', () => {
     }
     expect(byLocale.en.sms).toContain('Sent by an assistive app for a person with a speech disability');
   }
+});
+
+test.each(Object.entries(eventsTo))('the dev jump to %s uses only events that do something', (state, events) => {
+  const end = events.reduce((m, event) => {
+    const next = incidentReducer(m, event);
+    expect(next, event.type).not.toBe(m);
+    return next;
+  }, initialMachine());
+  expect(end.state).toBe(state);
 });

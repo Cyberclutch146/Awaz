@@ -39,7 +39,7 @@ Add a row here whenever an interview settles something new.
 
 | Part | File | What it delivers | Depth | Status |
 |---|---|---|---|---|
-| 1 | `01-ui.md` | UI skeleton: Android app, caregiver page, dispatcher console, on mock data | Task by task | In progress: 1.1 to 1.6 and Checkpoint A done, next is 1.7 |
+| 1 | `01-ui.md` | UI skeleton: Android app, caregiver page, dispatcher console, on mock data | Task by task | In progress: 1.1 to 1.7 and Checkpoint A done, next is 1.8 |
 | 2 | `02-report-schema.md` | Report schema, slot filler, message templates in three languages | Milestones | Needs interview |
 | 3 | `03-native-sms-call.md` | Kotlin module: SMS from the SIM, call, speaker; delivery with retry | Milestones | Needs interview |
 | 4 | `04-enrolment-tier1.md` | Real recording, quality checks, Tier 1 recogniser (server first, then on device) | Milestones | Needs interview |

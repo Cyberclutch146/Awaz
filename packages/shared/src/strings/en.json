@@ -45,5 +45,20 @@
   "action.save": "Save",
   "action.yes": "Yes",
   "action.no": "No",
-  "action.close": "Close"
+  "action.close": "Close",
+  "app.name": "Awaz",
+  "home.sos": "SOS",
+  "home.sosHint": "Tap, then speak",
+  "home.voice": "Voice set up",
+  "home.voiceCount": "{count} of {total} phrases",
+  "home.location": "Location",
+  "home.locationReady": "Ready",
+  "home.number": "Emergency number",
+  "home.simulatedNumber": "Simulated 112",
+  "home.practice": "Practice",
+  "home.settings": "Settings",
+  "home.setupUnfinished": "Setup is not finished",
+  "home.finishSetup": "Finish setup",
+  "home.incidentActive": "Incident active",
+  "home.returnToIncident": "Return to incident"
 }

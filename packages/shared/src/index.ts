@@ -15,3 +15,4 @@ export * from './fixtures/scenarios';
 export * from './fixtures/messages';
 export * from './fixtures/channels';
 export * from './fixtures/incidents';
+export * from './fixtures/jump';

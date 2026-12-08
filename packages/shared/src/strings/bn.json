@@ -45,5 +45,20 @@
   "action.save": "সেভ করুন",
   "action.yes": "হ্যাঁ",
   "action.no": "না",
-  "action.close": "বন্ধ করুন"
+  "action.close": "বন্ধ করুন",
+  "app.name": "Awaz",
+  "home.sos": "SOS",
+  "home.sosHint": "চাপুন, তারপর বলুন",
+  "home.voice": "কণ্ঠস্বর সেট আপ",
+  "home.voiceCount": "{total}টির মধ্যে {count}টি বাক্যাংশ",
+  "home.location": "অবস্থান",
+  "home.locationReady": "প্রস্তুত",
+  "home.number": "জরুরি নম্বর",
+  "home.simulatedNumber": "সিমুলেটেড 112",
+  "home.practice": "অনুশীলন",
+  "home.settings": "সেটিংস",
+  "home.setupUnfinished": "সেট আপ শেষ হয়নি",
+  "home.finishSetup": "সেট আপ শেষ করুন",
+  "home.incidentActive": "জরুরি ঘটনা চলছে",
+  "home.returnToIncident": "ঘটনায় ফিরে যান"
 }

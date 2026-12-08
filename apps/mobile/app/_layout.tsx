@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppStateProvider } from '../src/state/AppState';
 import { fontAssets } from '../src/theme/fonts';
 import { LocaleProvider } from '../src/theme/LocaleProvider';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
@@ -29,7 +30,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <LocaleProvider>
-          <Screens />
+          <AppStateProvider>
+            <Screens />
+          </AppStateProvider>
         </LocaleProvider>
       </ThemeProvider>
     </SafeAreaProvider>

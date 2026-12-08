@@ -45,5 +45,20 @@
   "action.save": "सेव करें",
   "action.yes": "हाँ",
   "action.no": "नहीं",
-  "action.close": "बंद करें"
+  "action.close": "बंद करें",
+  "app.name": "Awaz",
+  "home.sos": "SOS",
+  "home.sosHint": "दबाएँ, फिर बोलें",
+  "home.voice": "आवाज़ सेट अप",
+  "home.voiceCount": "{total} में से {count} वाक्यांश",
+  "home.location": "स्थान",
+  "home.locationReady": "तैयार",
+  "home.number": "आपातकालीन नंबर",
+  "home.simulatedNumber": "सिम्युलेटेड 112",
+  "home.practice": "अभ्यास",
+  "home.settings": "सेटिंग्स",
+  "home.setupUnfinished": "सेट अप पूरा नहीं हुआ है",
+  "home.finishSetup": "सेट अप पूरा करें",
+  "home.incidentActive": "आपात स्थिति जारी है",
+  "home.returnToIncident": "घटना पर वापस जाएँ"
 }
