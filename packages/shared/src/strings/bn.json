@@ -60,5 +60,14 @@
   "home.setupUnfinished": "সেট আপ শেষ হয়নি",
   "home.finishSetup": "সেট আপ শেষ করুন",
   "home.incidentActive": "জরুরি ঘটনা চলছে",
-  "home.returnToIncident": "ঘটনায় ফিরে যান"
+  "home.returnToIncident": "ঘটনায় ফিরে যান",
+  "action.done": "হয়ে গেছে",
+  "listening.title": "শুনছি",
+  "listening.whichOne": "আপনি কোনটা বললেন?",
+  "listening.noneOfThese": "এর কোনোটাই নয়",
+  "listening.notHeard": "বুঝতে পারিনি",
+  "listening.sayAgain": "আবার বলুন",
+  "listening.showPictures": "ছবি দেখান",
+  "listening.markerUsed": "{total}টির মধ্যে {n} নম্বর বাক্যাংশ, বলা হয়েছে",
+  "listening.markerFree": "{total}টির মধ্যে {n} নম্বর বাক্যাংশ, এখনও বলা হয়নি"
 }

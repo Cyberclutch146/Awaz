@@ -60,5 +60,14 @@
   "home.setupUnfinished": "Setup is not finished",
   "home.finishSetup": "Finish setup",
   "home.incidentActive": "Incident active",
-  "home.returnToIncident": "Return to incident"
+  "home.returnToIncident": "Return to incident",
+  "action.done": "Done",
+  "listening.title": "Listening",
+  "listening.whichOne": "Which one did you say?",
+  "listening.noneOfThese": "None of these",
+  "listening.notHeard": "I didn't catch that",
+  "listening.sayAgain": "Say it again",
+  "listening.showPictures": "Show pictures",
+  "listening.markerUsed": "Phrase {n} of {total}, said",
+  "listening.markerFree": "Phrase {n} of {total}, not said yet"
 }

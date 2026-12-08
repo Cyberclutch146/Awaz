@@ -60,5 +60,14 @@
   "home.setupUnfinished": "सेट अप पूरा नहीं हुआ है",
   "home.finishSetup": "सेट अप पूरा करें",
   "home.incidentActive": "आपात स्थिति जारी है",
-  "home.returnToIncident": "घटना पर वापस जाएँ"
+  "home.returnToIncident": "घटना पर वापस जाएँ",
+  "action.done": "हो गया",
+  "listening.title": "सुन रहे हैं",
+  "listening.whichOne": "आपने कौन सा कहा?",
+  "listening.noneOfThese": "इनमें से कोई नहीं",
+  "listening.notHeard": "समझ नहीं आया",
+  "listening.sayAgain": "फिर से बोलें",
+  "listening.showPictures": "तस्वीरें दिखाएँ",
+  "listening.markerUsed": "{total} में से वाक्यांश {n}, बोला गया",
+  "listening.markerFree": "{total} में से वाक्यांश {n}, अभी नहीं बोला गया"
 }
