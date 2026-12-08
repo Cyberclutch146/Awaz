@@ -52,7 +52,7 @@ Rules learned the hard way:
 
 ---
 
-## [ ] R1 Presses are held when a screen or sheet appears (M1)
+## [x] R1 Presses are held when a screen or sheet appears (M1)
 
 **Goal:** the second tap of a double tap can never land on whatever replaced the first control.
 
@@ -88,7 +88,7 @@ Rules learned the hard way:
 - A single tap on every Listening button still works, one second after the screen appears.
 - System Back still works at once.
 
-**Notes:**
+**Notes:** Single-tap checks needed an app restart between "Show pictures" and "Cancel": SOS from home reopens the old report until R5 (m1).
 
 ## [ ] R2 Hindi text loses its last word at font scale 2.0 (M2)
 

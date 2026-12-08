@@ -1,5 +1,5 @@
-import { color, radius, space } from '@awaz/shared';
-import type { ReactNode } from 'react';
+import { color, holdPresses, pressesHeld, radius, space } from '@awaz/shared';
+import { useEffect, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,9 @@ export function Sheet({ visible, onClose, title, children }: Props) {
   const { t } = useLocale();
   const { bottom } = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  useEffect(() => {
+    if (visible) holdPresses();
+  }, [visible]);
 
   return (
     <Modal
@@ -29,7 +32,9 @@ export function Sheet({ visible, onClose, title, children }: Props) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('action.close')}
-          onPress={onClose}
+          onPress={() => {
+            if (!pressesHeld()) onClose();
+          }}
           // Dark ink in both themes.
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `${color.light.text}99` }}
         />

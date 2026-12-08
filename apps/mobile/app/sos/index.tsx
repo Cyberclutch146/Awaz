@@ -1,5 +1,6 @@
 // The whole emergency flow lives on this route. Tasks 1.9 to 1.12 replace the state name with screens.
-import { size, space } from '@awaz/shared';
+import { holdPresses, size, space } from '@awaz/shared';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DevPanel } from '../../src/dev/DevPanel';
@@ -12,6 +13,7 @@ export default function Sos() {
   const { t } = useLocale();
   const { machine } = useApp();
   const { top } = useSafeAreaInsets();
+  useEffect(() => holdPresses(), [machine.state]);
   return (
     <View style={{ flex: 1 }}>
       {machine.state === 'listening' ? (

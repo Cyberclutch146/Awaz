@@ -1,11 +1,10 @@
 // Internal to src/ui. Every tappable primitive goes through this, so each gets the tremor guard.
-import { motion, size } from '@awaz/shared';
+import { motion, PRESS_HOLD_MS, pressesHeld, size } from '@awaz/shared';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, View, type AccessibilityState, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 
-const SECOND_PRESS_MS = 600;
 const EASE = cubicBezier(...motion.easing);
 
 type Props = {
@@ -33,7 +32,7 @@ export function Touchable(props: Props) {
 
   const press = () => {
     const now = Date.now();
-    if (now - lastPress.current < SECOND_PRESS_MS) return;
+    if (pressesHeld(now) || now - lastPress.current < PRESS_HOLD_MS) return;
     lastPress.current = now;
     onPress();
   };

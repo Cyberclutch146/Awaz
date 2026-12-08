@@ -1,5 +1,5 @@
-import { size, space } from '@awaz/shared';
-import type { ReactNode } from 'react';
+import { holdPresses, size, space } from '@awaz/shared';
+import { useEffect, type ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -15,6 +15,7 @@ type Props = {
 
 export function Screen({ children, top, footer, scroll = true }: Props) {
   const { colors } = useTheme();
+  useEffect(() => holdPresses(), []);
   const body = { flexGrow: 1, padding: size.edge, gap: space[12] };
 
   return (

@@ -8,6 +8,7 @@ export * from './strings/locales';
 export * from './strings/t';
 export * from './types';
 export * from './machine';
+export * from './pressHold';
 export * from './fixtures/profile';
 export * from './fixtures/phrases';
 export * from './fixtures/grid';
