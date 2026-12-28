@@ -1,0 +1,65 @@
+# Every check that needs no phone. It deploys nothing, holds no secrets and contacts nobody.
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app-and-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - uses: astral-sh/setup-uv@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: The phone's delivery code against the real server
+        run: pnpm --filter @awaz/shared test:live
+      - run: pnpm --filter web build
+        env: { NEXT_PUBLIC_API_URL: https://api.example.org }
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: services/api } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/api.Dockerfile .
+      - run: docker build -f deploy/web.Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://api.example.org .
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - run: pnpm install --frozen-lockfile
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      - name: Our own module, and a whole test build of the app
+        run: ./gradlew :awaz-native:testDebugUnitTest :app:assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: apps/mobile/android
