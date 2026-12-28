@@ -148,7 +148,7 @@ export function Conversation({ incident, as }: { incident: Incident; as: "dispat
             <RowItem key={i}>
               <p className="flex justify-between gap-3 text-secondary">
                 <span className="font-semibold">
-                  {m.from === "user" ? firstNameOf(incident) : m.from === "app" ? t("app.name") : t(m.from === as ? "active.you" : `active.${m.from}`)}
+                  {m.from === "user" ? firstNameOf(incident) : m.from === "app" ? t("app.name") : t(`active.${m.from}`)}
                 </span>
                 <Mono>{clock(m.at)}</Mono>
               </p>

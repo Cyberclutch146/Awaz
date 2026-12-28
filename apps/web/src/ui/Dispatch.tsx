@@ -1,7 +1,7 @@
 "use client";
 import type { Incident, PhraseId, PictureId, Report, StringKey } from "@awaz/shared";
 import { mdiAlertCircle, mdiCheckCircle, mdiCloseCircle, mdiInformationOutline, mdiWifiOff } from "@mdi/js";
-import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LangSwitch, useLang } from "../state/Lang";
 import { LiveQueueStore, signIn } from "../state/LiveStore";
 import { API_URL, clock, useStore } from "../state/Store";
@@ -131,6 +131,12 @@ function Console() {
   const current = queue.find((i) => i.id === (picked ?? first)) ?? queue[0];
   const selected = current?.id;
   const active = queue.filter((i) => i.status !== "closed" && i.status !== "falseAlarm").length;
+  useEffect(() => {
+    document.title = active ? `(${active}) Awaz` : "Awaz";
+    return () => {
+      document.title = "Awaz";
+    };
+  }, [active]);
   const rows = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -148,7 +154,7 @@ function Console() {
       <div className="hidden h-dvh flex-col min-[1280px]:flex">
         <header className="flex h-14 shrink-0 items-center gap-6 bg-surface px-5">
           <h1 className="text-large font-bold">{t("dispatch.title")}</h1>
-          <p className="rounded-control bg-lamp px-3 py-1 font-bold text-on-lamp">{t("dispatch.count", { count: active })}</p>
+          <p role="status" className="rounded-control bg-lamp px-3 py-1 font-bold text-on-lamp">{t("dispatch.count", { count: active })}</p>
           <p className="flex flex-1 items-center gap-2 text-caption font-semibold text-secondary">
             <Icon path={trouble ? mdiWifiOff : mdiInformationOutline} size={18} />
             {trouble ? t("web.offline") : demo ? t("web.demo") : t("web.testNumber", { number: t("home.simulatedNumber") })}

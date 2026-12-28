@@ -109,17 +109,16 @@ export function LiveQueueStore({ secret, onRefused, onSignOut, children }: { sec
   const [incidents, setIncidents] = useState<LiveIncident[]>([]);
   const [trouble, setTrouble] = useState<Trouble | null>();
   const now = useNow();
-  const loop = useMemo(
-    () => (signal: AbortSignal) => {
-      follow((after, s) => api.queue(secret, after, s), {
-        onNews: (news) => setIncidents(news.incidents),
-        onTrouble: (t) => (t === "refused" || t === "missing" ? onRefused() : setTrouble(t)),
-        signal,
-      });
-    },
-    [secret, onRefused],
-  );
-  useWhileVisible(loop);
+  // Also behind another tab, whose title then says that somebody needs help.
+  useEffect(() => {
+    const stop = new AbortController();
+    follow((after, s) => api.queue(secret, after, s), {
+      onNews: (news) => setIncidents(news.incidents),
+      onTrouble: (t) => (t === "refused" || t === "missing" ? onRefused() : setTrouble(t)),
+      signal: stop.signal,
+    });
+    return () => stop.abort();
+  }, [secret, onRefused]);
   const store: Store = {
     demo: false,
     incidents,
