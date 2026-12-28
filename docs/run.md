@@ -34,6 +34,8 @@ pnpm --filter mobile start --clear
 
 Send a report on the phone, then open `http://COMPUTER:3000/dispatch`. Until a dispatcher has been added, any name with the key as password opens it. To add one: `uv run python -m awaz_api.admin add-dispatcher Asha` in `services/api`. Questions asked there are read out on the phone. The caregiver's link is `http://COMPUTER:3000/i/` and the 22 letters; it is in the SMS.
 
+Only a production server asks for a code. To try that at home, start the server with `$env:AWAZ_CODES="yes"`, make one with `uv run python -m awaz_api.admin add-code me`, and type it in on the phone under Settings, Code for the live page.
+
 Windows may ask whether Python and Node may be reached from the network: allow private networks.
 
 ## 3. With real messages to a teammate
@@ -63,6 +65,27 @@ Needs a Twilio account (the owner's), and a server that Twilio can reach over ht
 
 `AWAZ_RELAY=twilio`, `AWAZ_RELAY_NUMBERS` (the only numbers ever called or texted), `AWAZ_PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. With any of the last four missing the server does not start; with no listed numbers it rings nobody.
 
+## 5. For a store
+
+Nothing here has been uploaded or tried on a phone.
+
+**The settings** must be there both for `npx expo prebuild --platform android` and for Gradle:
+
+| Setting | What it does |
+|---|---|
+| `EXPO_PUBLIC_BUILD=production` | The real thing: 112 in the dialer, any contact. **Never press Call in such a build to try it** |
+| `EXPO_PUBLIC_SMS=hand` | For a store that refuses the SMS permission. The app does not have it. After Send the messages app opens with the text ready, one person after another, and the person presses send. Calls still go by themselves |
+| `AWAZ_VERSION_CODE`, `AWAZ_VERSION` | The number must be higher with every upload. The version is what people see |
+| `AWAZ_KEYSTORE`, `AWAZ_KEYSTORE_PASSWORD`, `AWAZ_KEY_ALIAS`, `AWAZ_KEY_PASSWORD` | The signing key. Without `AWAZ_KEYSTORE` the build comes out unsigned. The last one only if it differs from the second |
+
+**The key** is made once, on your own computer, outside this folder: `keytool -genkeypair -v -keystore awaz-upload.jks -alias awaz -keyalg RSA -keysize 4096 -validity 10000`. Keep the file and its password in a password manager, in two places. Never commit it or send it to anyone, Claude included.
+
+Then in `apps/mobile/android`: `gradlew :app:bundleRelease`. The bundle is in `app/build/outputs/bundle/release`.
+
+**The icon** is a draft, drawn by `scripts/draw-icon.py`. To use your own, replace `icon.png`, `icon-front.png` (see-through, everything important in the middle two thirds) and `icon-plain.png` (white on see-through) in `apps/mobile/assets`, 1024 x 1024 each.
+
+The texts for Google's forms are in `docs/drafts`.
+
 ## Checks
 
 | What | Command |
@@ -71,4 +94,6 @@ Needs a Twilio account (the owner's), and a server that Twilio can reach over ht
 | Phone's delivery code against the real server | `pnpm --filter @awaz/shared test:live` |
 | Server | `uv run pytest`, `uv run ruff check .` in `services/api` |
 | Android module | `gradlew :awaz-native:testDebugUnitTest` in `apps/mobile/android`, after `npx expo prebuild` |
+| Both server images, started together | `sh deploy/try.sh`, needs Docker |
+| Many pages open at once | `uv run python tools/load.py` in `services/api` |
 | Recogniser's accuracy | `docs/speech.md` |

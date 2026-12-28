@@ -1,6 +1,8 @@
 # Part 8 — accessibility audit, rehearsal and demo safety
 
-**Status:** not started: every milestone needs a phone or a person. What a computer can check is checked in every run (contrast, 48 dp targets, overlaps, large text, labels).
+**Status:** every milestone still needs a phone or a person. On 2026-12-28 a computer went through 25 screens and states of the app at 360 wide, in three languages, at ordinary and double text size, and through the caregiver page at 320 wide and at double text size: names, sizes of targets, overlaps, cut or broken words, headings, keyboard focus. It found words that broke in the middle, a cut hint under SOS in Bengali and labels outside their buttons; all are fixed (D74).
+
+ What a computer can check is checked in every run (contrast, 48 dp targets, overlaps, large text, labels).
 
 **Goal:** the finished product passes a full accessibility audit on real hardware and survives ten end-to-end rehearsals.
 

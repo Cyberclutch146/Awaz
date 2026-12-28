@@ -80,6 +80,7 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D72 | **A release is signed only with a key given by the environment.** Without one it comes out unsigned, never signed with the public test key. No key is in the repository. | 2026-12-28 |
 | D73 | **The app icon is a draft** in the picture's own shapes: the hill, the lit window, the disc. Drawn by `scripts/draw-icon.py`. | 2026-12-28 |
 | D74 | **Large headings stop growing at 48 sp.** Everything else follows the phone's text size up to double. At double size on a small phone "Listening" and "emergency" broke in the middle of the word. | 2026-12-28 |
+| D75 | **Consent can be taken back.** Settings has "What Awaz may use". Location and health details switch off at once; the message then has the home address, or no health card. Taking back the voice asks once and deletes the recordings. Sending cannot be switched off by itself, because nothing would be left: the app says so and points to "Delete everything". Before this, a yes was for good, which the data protection rules do not allow. | 2026-12-28 |
 
 Add a row here whenever an interview settles something new.
 ## PRD corrections (D8)
@@ -106,7 +107,7 @@ Add a row here whenever an interview settles something new.
 | 3 | `03-native-sms-call.md` | Kotlin module: SMS from the SIM, call, speaker; delivery with retry | Milestones | Built, D32 to D37. The Android module has never run on a phone |
 | 4 | `04-enrolment-tier1.md` | Real recording, quality checks, Tier 1 recogniser (server first, then on device) | Milestones | Built on the phone, D27 to D31. Untested on dysarthric speech and on a phone |
 | 5 | `05-backend-incidents.md` | FastAPI, Firebase, live incidents wired to app and web | Milestones | Built without Firebase, D38. Not hosted |
-| 6 | `06-relay.md` | Automated caregiver call with press-1 acknowledgement | Milestones | Built with a stand-in, D39. Needs an account |
+| 6 | `06-relay.md` | Automated caregiver call with press-1 acknowledgement | Milestones | Built with a stand-in, D39, D71. Needs an account |
 | 7 | `07-tier2.md` | Whisper LoRA experiment and the before/after chart | Milestones | Needs speech data and a GPU |
 | 8 | `08-accessibility-rehearsal.md` | Full accessibility audit, ten rehearsals, demo safety | Milestones | Needs a phone and people |
 
@@ -154,10 +155,11 @@ Not fixed, because no task covered them. Take each up with the task or part it n
 - Nothing has run on a physical phone. The listening hill drew at 30 to 40 ms a frame in Expo Go on the emulator; measure on a release build (Part 8, sooner if a phone is available).
 - TalkBack has been checked only through the accessibility tree, never by ear (task 1.5 onwards).
 - Bengali and Hindi strings need a native speaker. Some Hindi lines from the PRD show both genders with a slash.
-- No app icon yet.
+- The app icon is a draft (D73). The owner chooses the final one.
+- The privacy notice, consent text and Google Play answers in `docs/drafts` need a lawyer or the owner. The app has no link to the notice yet, because it has no address.
 - Portrait is locked; WCAG 1.3.4 advises against it. Decide in Part 8.
 - "Remove animations" is read once at app start. Part 8.
-- Not yet tested: a release build, the `awaz://` link, keyboard and switch access, a visible focus mark, predictive Back, and the new screens on Android and in a browser.
+- Not yet tested on a phone: a release build, the `awaz://` link, keyboard and switch access, a visible focus mark, predictive Back, and the new screens on Android and in a browser.
 - Without the yes to health details the message says "Medical: Unknown". Whether it should say nothing instead is the owner's call.
 - The foreground service that keeps sending going behind a call (D59) has not run on a phone. Without it, or after Android ends the app, sending waits until Awaz is opened again.
 - The app fetches all 25 phrases' comparisons on the phone's one JavaScript thread, in slices. Timed only on a server (`docs/speech.md`).

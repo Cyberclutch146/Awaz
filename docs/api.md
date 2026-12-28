@@ -4,7 +4,8 @@
 
 | Who | Path | What |
 |---|---|---|
-| Phone | `POST /v1/incidents` | Creates one. The phone makes the id and a secret key, so the link can be in the SMS before the server has answered. Sending it again is harmless |
+| Phone, with the operator's code | `GET /v1/code` | 204 when a report with this code would be taken, 403 when not. The phone asks before it matters |
+| Phone, with the operator's code | `POST /v1/incidents` | Creates one. Without a code that works: 403. `test` says that it comes from a test build. The phone makes the id and a secret key, so the link can be in the SMS before the server has answered. Sending it again is harmless |
 | Phone, with its key | `POST /v1/incidents/{id}/events` | Answers, deliveries, a new position, the end. Each has a `ref`; the same one twice counts once |
 | Phone, with its key | `GET /v1/incidents/{id}?after=&wait=` | News. Asking with the key also tells the others that the phone is there and has read everything up to `after` |
 | Phone, with its key | `POST /v1/incidents/{id}/erase` | "Delete everything". Gone at once |
@@ -21,6 +22,10 @@
 - **Writes to the contacts** whom the phone could not: when the phone says its SMS failed, or says nothing for 45 seconds. Without the medical card. They also get the end from the server.
 - **Notices a quiet phone** after 75 seconds and says so on both pages, and notices when it is back.
 
+## Codes
+
+In production, or with `AWAZ_CODES=yes`, a report is taken only with a code that the operator made (`admin add-code NAME [--days N] [--per-day N]`). It has a name, may end on a day, and makes at most 10 reports in 24 hours unless told otherwise. `admin remove-code NAME` ends it at once; `admin codes` lists names and use, never the codes. It is kept only as a keyed hash. Reading, answering and ending a report that exists need no code. A phone without one still sends its own SMS and makes its own calls.
+
 ## Limits
 
 240 requests a minute for each link, or for each address without a valid link. 12 questions a minute and 20 helpers for one incident. 6 calls and 6 SMS an hour to one number, 200 of each a day (`AWAZ_PER_NUMBER`, `AWAZ_PER_DAY`). 10 wrong passwords from one address in 15 minutes.
@@ -36,4 +41,4 @@
 
 ## Not solved
 
-Anyone can create an incident, because the app has no accounts. Anyone with the link can see it, ask and close it: that is what the link is for. The map on the web pages asks OpenStreetMap for the picture tiles around the position, so that service can see roughly where. Putting it online: `docs/deploy.md`.
+Whoever has a code can still file a false report with it, until the operator withdraws it. Anyone with the link can see it, ask and close it: that is what the link is for. The map on the web pages asks the map service (OpenStreetMap unless set otherwise) for the picture tiles around the position, so that service can see roughly where. Putting it online: `docs/deploy.md`.

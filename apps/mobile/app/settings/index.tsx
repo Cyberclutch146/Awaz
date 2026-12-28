@@ -131,6 +131,7 @@ export default function Settings() {
           onPress={() => router.push('/contacts?edit=1')}
         />
         <RowButton icon="heart-pulse" label={t('medical.title')} onPress={() => router.push('/medical?edit=1')} />
+        <RowButton icon="shield-check-outline" label={t('consent.title')} onPress={() => router.push('/consent?edit=1')} />
       </Group>
 
       <Group title={t('settings.yourVoice')}>

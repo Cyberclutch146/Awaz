@@ -31,7 +31,7 @@ want "a report without a code is refused" "$(send none)" 403
 made=$(compose exec -T api python -m awaz_api.admin add-code try)
 want "a report with one is taken" "$(send "$made")" 201
 want "whoever has the link can read it" "$(code "https://$API_HOST/v1/incidents/$id")" 200
-want "nobody opens the console without a password" "$(code -H 'authorization: Bearer x' "https://$API_HOST/v1/dispatch")" 401
+want "the console is shut while there is no dispatcher" "$(code -H 'authorization: Bearer x' "https://$API_HOST/v1/dispatch")" 404
 compose restart api >/dev/null 2>&1
 i=0; until [ "$(code "https://$API_HOST/readyz")" = 200 ] || [ $i = 30 ]; do i=$((i + 1)); sleep 1; done
 want "the report is still there after a restart" "$(code "https://$API_HOST/v1/incidents/$id")" 200

@@ -61,6 +61,9 @@ export function dropPhrase(id: VoiceId) {
   changed();
 }
 
+/** Forgets every recording, because the person takes back their yes. */
+export const dropVoice = () => new Set(model.map((p) => p.id)).forEach(dropPhrase);
+
 /** Forgets everything on this phone: recordings, profile, history. */
 export function eraseEverything() {
   model = [];

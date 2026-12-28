@@ -1,6 +1,6 @@
 # Awaz: technical spec
 
-As of 2026-12-28. Written from the code on this branch; where a sentence could not be proven, it says so. Decisions are numbered D1 to D64 in `docs/plan/00-overview.md`.
+As of 2026-12-28. Written from the code on this branch; where a sentence could not be proven, it says so. Decisions are numbered D1 to D75 in `docs/plan/00-overview.md`.
 
 **In one line:** the code for the whole path, from pressing SOS to a caregiver saying "I'm going", is written and tested on computers. It has never run on a real phone, sent a real SMS, made a real call or heard a person with a speech disability. Nothing is online.
 
@@ -9,7 +9,7 @@ As of 2026-12-28. Written from the code on this branch; where a sentence could n
 A person whose speech is hard to understand presses SOS, says a few of their own recorded phrases or taps pictures, checks the message, and sends it. Awaz then:
 
 1. writes to their contacts by SMS from the phone's own SIM,
-2. puts the report on a live web page whose link is in that SMS,
+2. puts the report on a live web page whose link is in that SMS, if the person has a code from whoever runs the server,
 3. rings the contacts one after another, from the server or else from the phone,
 4. offers 112 in the phone's dialer, one press away,
 5. shows questions from the other side, and sends the answers back.
@@ -40,7 +40,7 @@ Awaz cannot dial 112 by itself: Android does not let an ordinary app do that. It
 | Server | `services/api` | Python, FastAPI, SQLite | Live incidents, calls and SMS when the phone cannot |
 | Hosting files | `deploy` | Docker, Caddy | https, two images, one compose file |
 
-The phone works without the server. The server only adds the live page, questions, and calls and SMS that do not depend on the phone.
+The phone works without the server, and without a code for it. The server only adds the live page, questions, and calls and SMS that do not depend on the phone.
 
 ## 3. The path of one emergency
 
@@ -72,7 +72,8 @@ The report is schema v1, `packages/shared/schema/report.v1.json`. The TypeScript
 
 | Who | Path | What |
 |---|---|---|
-| Phone | `POST /v1/incidents` | Create. The phone makes the id (the link) and a secret key |
+| Phone + code | `GET /v1/code` | Does this code work? Asked before it matters |
+| Phone + code | `POST /v1/incidents` | Create. The phone makes the id (the link) and a secret key, and says whether it is a test build |
 | Phone + key | `POST /v1/incidents/{id}/events` | Answers, deliveries, position, silence, end. Each has a `ref` and counts once |
 | Phone + key | `POST /v1/incidents/{id}/erase` | Delete now |
 | Link holder | `GET /v1/incidents/{id}?after=&wait=` | News. The server holds the question up to 25 s |
@@ -83,7 +84,7 @@ The report is schema v1, `packages/shared/schema/report.v1.json`. The TypeScript
 
 Details and limits: `docs/api.md`.
 
-Settings are environment variables. App: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_SIMULATED_112`, `EXPO_PUBLIC_TEST_CONTACTS`, `EXPO_PUBLIC_BUILD`. Web: `NEXT_PUBLIC_API_URL`. Server: `AWAZ_*` and `TWILIO_*`, listed in `services/api/awaz_api/config.py` and `deploy/.env.example`.
+Settings are environment variables. App: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_SIMULATED_112`, `EXPO_PUBLIC_TEST_CONTACTS`, `EXPO_PUBLIC_BUILD`, `EXPO_PUBLIC_SMS`, and for a release `AWAZ_VERSION`, `AWAZ_VERSION_CODE`, `AWAZ_KEYSTORE` and its passwords (`docs/run.md`, step 5). Web: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BUILD`, `NEXT_PUBLIC_MAP_TILES`, `NEXT_PUBLIC_MAP_CREDIT`, `NEXT_PUBLIC_MAP_ZOOM`. Server: `AWAZ_*` and `TWILIO_*`, listed in `services/api/awaz_api/config.py` and `deploy/.env.example`.
 
 ## 5. Data: what is kept, where, how long
 
@@ -94,20 +95,22 @@ Settings are environment variables. App: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WEB
 | Report, conversation, caregivers' first names and numbers | Server | 24 hours after the end; 3 days without a change; at once on "Delete everything" | AES-GCM with `AWAZ_DATA_KEY` |
 | Links, call tokens | Server | As above, then "expired" for 30 days | Only as keyed hashes |
 | What dispatchers did | Server | 90 days | No words of any report |
+| Codes, with a name the operator gave them | Server | Until removed | Only as keyed hashes |
 | Dispatcher passwords | Server | Until removed | scrypt |
 
-Health details leave the phone only if the person said yes. The backup SMS through a phone company never has them (D54).
+Health details leave the phone only if the person said yes. Every yes can be taken back under Settings, What Awaz may use; taking back the voice deletes the recordings (D75). The backup SMS through a phone company never has them (D54).
 
 ## 6. Security and privacy
 
-- **Emergency numbers.** 100, 112 and the like are refused in three places: the app (`numbers.ts`), Kotlin (`Numbers.kt`) and the server (`relay.py`), and so are Uttar Pradesh's two long numbers. A test build texts and calls only the numbers on its list. Only a build made with `EXPO_PUBLIC_BUILD=production` knows the real 112, and then only to open the dialer, or the messages app in states whose own service says it takes SMS. The person presses the last button.
+- **Emergency numbers.** 100, 112 and the like are refused in three places: the app (`numbers.ts`), Kotlin (`Numbers.kt`) and the server (`relay.py`), and so are Uttar Pradesh's two long numbers. A test build texts and calls only the numbers on its list, and its reports are marked as a test on the web pages, which say "Simulated 112" unless both the app and the pages were built for production (D68). Only a build made with `EXPO_PUBLIC_BUILD=production` knows the real 112, and then only to open the dialer, or the messages app in states whose own service says it takes SMS. The person presses the last button.
 - **The link is the key.** 128 random bits. Whoever has it can read, ask and close. It is never logged, the web pages tell other sites only the site's name, and search engines are told to stay away.
 - **The web pages** may load scripts only from their own site and cannot be framed. Scripts written into the page are allowed, because Next.js needs them for pages made ahead of time.
 - **Dispatchers** have a name and a password of 12 characters or more. Ten wrong tries from one address in 15 minutes are the limit.
 - **Limits:** 240 requests a minute a link, 12 questions a minute, 6 calls and 6 SMS an hour to one number, 200 of each a day.
 - **Production mode** refuses to start without a data key and https, or with a shared console key or the pretend phone company.
-- **No accounts.** Anyone who knows the server's address can create an incident. This is the largest open risk: false reports, and calls if the number list is ever opened.
-- **OpenStreetMap** sees roughly where the map is centred, because it serves the picture tiles.
+- **Codes against false reports (D67).** There are no accounts. In production the server takes a report only with a code the operator made. A code has a name, may end on a day, makes at most 10 reports a day unless set otherwise, and can be withdrawn at once. What remains: somebody who has a code can misuse it until then. A person without a working code loses the live page and the server's calls, never the SMS and calls from their own phone, and the app says so.
+- **Whom the server may ring (D71).** Only listed numbers, unless the operator sets `AWAZ_RELAY_ANYONE=yes`. Then any Indian mobile number, still never an emergency number, never for a test report, and within the limits.
+- **The map service** (OpenStreetMap until `NEXT_PUBLIC_MAP_TILES` names another; the page's security rule follows the setting) sees roughly where the map is centred, because it serves the picture tiles.
 
 ## 7. When something fails
 
@@ -115,6 +118,8 @@ Health details leave the phone only if the person said yes. The backup SMS throu
 |---|---|
 | No internet | SMS goes from the SIM. The live page is made later, by itself. Answers go by SMS |
 | No signal | Each message is tried again. The person can also send by hand |
+| No code, or it was withdrawn | No live page. SMS and calls go from the phone, and the screen says so |
+| Google refuses the SMS permission | A build with `EXPO_PUBLIC_SMS=hand` opens the messages app with the text ready, one person after another (D69) |
 | Server down | The phone rings the contacts itself and catches the server up later |
 | Phone cannot text the contacts | The server writes to them, after a failure or 45 s of silence. Needs Twilio |
 | Phone dies or is lost | After 75 s both pages say it is out of touch. The server's calls go on |
@@ -140,13 +145,15 @@ Health details leave the phone only if the person said yes. The backup SMS throu
 
 | Checked | How | Result |
 |---|---|---|
-| Shared code | 214 tests | Pass |
-| Phone's delivery code against the real server | 4 tests over real HTTP | Pass |
-| Server | 84 tests, ruff | Pass |
+| Shared code | 226 tests | Pass |
+| Phone's delivery code against the real server | 5 tests over real HTTP, codes included | Pass |
+| Server | 113 tests, ruff | Pass |
+| Many at once | `tools/load.py`: 200 incidents and 2,000 open pages for a minute on one small machine | Nothing lost. Half the news within 22 ms, all within 3.3 s |
 | Kotlin rules | 5 tests | Pass |
 | Both web pages with the server, in a real browser | One script through a whole incident | Pass |
 | Every app screen, in a browser, three languages | Pictures looked at by eye | Done |
-| GitHub, on every push | `.github/workflows/checks.yml` | Pass: tests, a whole test build of the Android app, and both server images |
+| 25 app screens and states at 360 wide, ordinary and double text size, three languages; the caregiver page at 320 wide and double text size | A script: names, target sizes, overlaps, cut and broken words, keyboard focus | Faults found and fixed (D74). One screen, recording in Bengali at double size, has little room and scrolls |
+| GitHub, on every push | `.github/workflows/checks.yml` | Tests, a whole test build of the Android app, an unsigned and a signed release, the load test, and both server images started together behind Caddy and tried from outside |
 
 **Not shown by any of this:**
 
@@ -156,7 +163,8 @@ Health details leave the phone only if the person said yes. The backup SMS throu
 - Speech by people with dysarthria. The 94% (right first, 25 words, 33 people) is ordinary English speech, `docs/speech.md`.
 - Screen readers by ear, and a full accessibility audit.
 - Bengali and Hindi, by a native speaker.
-- The two images built on GitHub but have never run on a real host. Twilio. More than a handful of users at once.
+- The two images on a real host: they have run together only on GitHub's machine. Twilio. Many users over a real network.
+- The release builds and the build without the SMS permission: they are built and their permissions checked, but have never been installed.
 - An attack by someone other than the author.
 
 ## 10. Built, and left out on purpose
@@ -169,7 +177,7 @@ Left out: shake, fall and watch triggers (false alarms, and they need phones), t
 
 ## 11. The way to production
 
-In this order. "You" is the owner. "Claude" can do it in a session when what stands before it is there.
+In this order. "You" is the owner. "Claude" can do it in a session when what stands before it is there. ☑ done, ◐ Claude's part is done and yours is not, ☐ open.
 
 ### Step 1: does it work at all? (free)
 
@@ -185,17 +193,17 @@ In this order. "You" is the owner. "Claude" can do it in a session when what sta
 
 | | What | Who | Costs |
 |---|---|---|---|
-| ☐ | A Bengali and a Hindi speaker read every sentence, `packages/shared/src/strings` and `report/words.ts` | You find them | Perhaps |
+| ◐ | Claude read the Bengali and Hindi a second time and corrected slips. **A Bengali and a Hindi speaker** still have to read every sentence, `packages/shared/src/strings` and `report/words.ts` | You find them | Perhaps |
 | ☐ | TalkBack by ear, large text, switch access | You or a tester, Claude fixes | No |
-| ☐ | App icon | You choose, Claude draws | No |
-| ☐ | The web pages say "Simulated 112" in every build. They need real wording for a real release | Claude, after you decide the words | No |
-| ☐ | Decide how to stop false reports, now that anyone can create one: an invitation code for a pilot is the simplest | You decide, Claude builds | No |
+| ◐ | App icon: a draft is in, `docs/run.md` step 5 says how to replace it | You choose | No |
+| ☑ | The web pages have real wording in a production build and test wording in every other (D68) | done, read it over | No |
+| ☑ | Codes against false reports (D67) | done. You hand them out | No |
 
 ### Step 3: the law and the emergency services
 
 | | What | Who | Costs |
 |---|---|---|---|
-| ☐ | Privacy notice, consent and a named contact under India's DPDP Act, checked by someone who knows it | You, a lawyer | Yes |
+| ◐ | Privacy notice, consent and a named contact under India's DPDP Act. Drafts are in `docs/drafts`; **someone who knows the law must check them**, then the app needs a link to the notice | You, a lawyer | Yes |
 | ☐ | Ask West Bengal's 112 service, by ordinary enquiry and never through 112, whether it takes SMS and who reads it | You | No |
 | ☐ | Who are the dispatchers? Without somebody awake, leave the console off and rely on family | You | - |
 
@@ -206,23 +214,23 @@ In this order. "You" is the owner. "Claude" can do it in a session when what sta
 | ☐ | A small Linux machine in India and a domain with two names | You | Yes, monthly and yearly |
 | ☐ | `docs/deploy.md`. Keep `AWAZ_DATA_KEY` in a password manager | You, Claude guides | No |
 | ☐ | An outside monitor on `/readyz` that wakes somebody | You | Often free |
-| ☐ | A map service whose terms allow this use, in place of OpenStreetMap's free tiles | You choose, Claude changes one line and the page's security rule | Perhaps |
+| ◐ | A map service whose terms allow this use, in place of OpenStreetMap's free tiles. It is now a setting (D70) | You choose one | Perhaps |
 | ☐ | A security test by someone else | You | Yes |
 | ☐ | Twilio account and number. First only `AWAZ_RELAY_NUMBERS` | You | Yes, each call and SMS |
 | ☐ | SMS to India from a company need sender and template registration (DLT). A free-form emergency text does not fit easily. Until settled, count on the phone's SMS | You with Twilio | Perhaps |
-| ☐ | Decide whether the server may ring every contact, then change `callable_number` and its tests | You decide, Claude builds | - |
+| ◐ | Decide whether the server may ring every contact. It is a setting now, off (D71) | You decide | - |
 
 ### Step 5: the app store
 
 | | What | Who | Costs |
 |---|---|---|---|
 | ☐ | Google Play developer account | You | Yes, once |
-| ☐ | A signing key, kept safe. None is set up | You keep it, Claude sets up the build | No |
-| ☐ | Ask Google's permission for `SEND_SMS`. Google lists emergency alerts as a possible exception and decides case by case; the review can take weeks. **If refused, the app must open the messages app instead, or be installed from outside the store** | You | No |
-| ☐ | Declare the foreground service (`specialUse`) with a description and a video | You, Claude writes the text | No |
-| ☐ | Data safety form, privacy address | You, Claude drafts | No |
+| ◐ | A signing key, kept safe. The build takes one from the environment (D72); none exists | You make and keep it, `docs/run.md` step 5 | No |
+| ☐ | Ask Google's permission for `SEND_SMS`. Google lists emergency alerts as a possible exception and decides case by case; the review can take weeks. The text is drafted. **If refused, the build without the permission is ready (D69)** | You | No |
+| ◐ | Declare the foreground service (`specialUse`). The text is drafted, the video is not made | You | No |
+| ◐ | Data safety form: the answers are drafted. Privacy notice at a public address: not yet | You | No |
 | ☐ | A new personal account needs a closed test with 12 people for 14 days | You | No |
-| ☐ | Build with `EXPO_PUBLIC_BUILD=production`. Test it only with the dialer closed again before calling | You and Claude | No |
+| ☐ | Build with `EXPO_PUBLIC_BUILD=production`, `docs/run.md` step 5. Test it only with the dialer closed again before calling | You and Claude | No |
 
 ### Step 6: a small pilot
 

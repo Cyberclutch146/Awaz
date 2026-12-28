@@ -509,5 +509,10 @@
   "web.testReport": "Test. This is not a real emergency.",
   "web.not112": "Awaz can't call 112 by itself. If help is needed, please call.",
   "web.callNoteReal": "Dial 112 on your own phone and read this out. Say where {name} is, not where you are.",
-  "dispatch.test": "Test"
+  "dispatch.test": "Test",
+  "consent.keep": "Keep it on",
+  "consent.sendingStop": "Without this, Awaz can't ask for help. To stop using Awaz, go to Settings and choose Delete everything.",
+  "consent.voiceStop": "Delete your voice recordings?",
+  "consent.voiceStopBody": "They are erased from this phone and SOS opens the pictures instead. It can't be undone.",
+  "consent.voiceStopYes": "Delete recordings"
 }

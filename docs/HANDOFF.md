@@ -9,7 +9,8 @@ Read this to resume. The plan stays the authority; this only adds what the plan 
 - Parts 1 to 6 are built, on one day, without interviews (D20, D21). Every choice the owner would have been asked is a row in `00-overview.md`, D19 to D40. They have not looked at them yet.
 - After that the owner approved a round of improvements from research: D41 to D50. Calls to contacts by themselves, 112 in the dialer, honest delivery states, larger targets, the readiness screen, the widget and the tile. State by state facts are in `docs/regions.md`.
 - Then the backend was built out: D51 to D58, `docs/api.md`, and `docs/deploy.md` for putting it online. Nothing is online.
-- Last round: D59 to D64, web security headers, and checks on GitHub.
+- Then D59 to D64, web security headers, and checks on GitHub.
+- Last round, "Close all the open issues": D66 to D74. Codes against false reports, test reports, a build without the SMS permission, settings for the map and for who may be rung, release signing, a draft icon, drafts in `docs/drafts`. What is left needs a phone, a person, a lawyer, money or an account: `docs/tech-spec.md`, section 11.
 - **Next:** a real phone. Then a person with dysarthric speech, because everything rests on whether the recogniser works for them.
 
 ## Where things are
@@ -39,17 +40,19 @@ Read this to resume. The plan stays the authority; this only adds what the plan 
 10. Sending behind a call: with the SOS sent and no signal, open another app for five minutes, get the signal back, and see whether the SMS goes. Then the same with the screen dark.
 11. The widget and the Quick Settings tile, also from the lock screen and after a restart.
 
+12. The build without the SMS permission (`EXPO_PUBLIC_SMS=hand`): do the messages open one after another, and does the call wait until Awaz is back on screen?
+
 In a browser: the map tiles, the crop of the hill picture, the focus ring, and the console at 1280 and 1920.
 
 ## How it was checked
 
 No emulator or phone was available. The app and the web pages ran in a real browser.
 
-- 214 tests of the shared code, 4 that run it against the real server, 84 of the server and 5 of the Kotlin rules.
+- 226 tests of the shared code, 5 that run it against the real server, 113 of the server and 5 of the Kotlin rules.
 - After D41 to D50 every screen was photographed in a browser (React Native for the web) at 393 and 360 wide, light and dark, in three languages.
 - A rig outside the repo ran the app's real code with stand-ins for the native modules, laid it out with Yoga (React Native's own layout engine) and drew it. It tapped through every flow, spoke to it with real people's recordings (ordinary speech), and ran it against the real server: no signal, no internet, the app closed half way, a moved position.
 - The web pages ran from `next start` in jsdom against the same server.
-- GitHub builds the whole Android app (a test build) and runs the Kotlin rules on every push. It has not been installed on a phone.
+- GitHub builds the whole Android app on every push, as a test build, as an unsigned release and as a release signed with a key made up on the spot, runs the Kotlin rules, and starts both server images together. The app has not been installed on a phone.
 - Two reviews by a fresh reader found 12 and 15 faults. All were reproduced first and then fixed.
 
 That is good at logic and layout. It says nothing about touch, sound, vibration, speed, real fonts, or whether a phone's SMS and GPS behave as documented.

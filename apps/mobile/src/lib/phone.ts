@@ -66,11 +66,12 @@ export function useReadiness(go: (path: '/settings/code' | '/contacts?edit=1' | 
     },
     ...permissionKeys.map((key): Check => {
       const off = key === 'location' && gps === false && allowed.location === 'yes';
+      const refused = key === 'location' && !consent.location;
       return {
-        key, name: permissionNames[key], ok: allowed[key] === 'yes' && !off,
-        wrong: off ? 'ready.gps' : 'ready.notAllowed',
+        key, name: permissionNames[key], ok: allowed[key] === 'yes' && !off && !refused,
+        wrong: off && !refused ? 'ready.gps' : 'ready.notAllowed',
         // Android asks the question itself, once; after that only its settings help.
-        fix: off ? () => void Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS').catch(() => Linking.openSettings()) : () => void askFor(key),
+        fix: refused ? () => go('/consent?edit=1') : off ? () => void Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS').catch(() => Linking.openSettings()) : () => void askFor(key),
       };
     }),
     {
