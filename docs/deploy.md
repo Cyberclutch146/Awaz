@@ -1,6 +1,6 @@
 # Putting the server online
 
-**Nothing is online yet, and nothing here has been run on a real host.** The two images' steps were run one by one on Linux and the compose file was checked, but no image was ever built: there was no Docker to build it with. Hosting, a domain and a phone company cost money and need the owner's accounts.
+**Nothing is online yet, and nothing here has been run on a real host.** GitHub builds both images on every push, and the compose file was checked. They have never been started together. Hosting, a domain and a phone company cost money and need the owner's accounts.
 
 ## What it takes
 

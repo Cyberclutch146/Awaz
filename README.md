@@ -4,7 +4,7 @@
 
 > [!WARNING]
 > **This is not a working emergency service. Do not rely on it.**
-> It has never run on a real phone or heard real dysarthric speech. No build can reach the real 112: the emergency number is a stand-in, labelled "Simulated 112".
+> It has never run on a real phone or heard real dysarthric speech. Every build but a deliberate release uses a stand-in for the emergency number, labelled "Simulated 112", and no build can call or text the real 112 by itself.
 
 ## The problem
 
@@ -31,8 +31,8 @@ A complete prototype, checked by tests and by running the app's code on a comput
 | Android app: SOS, speech or pictures, confirm, send, conversation, setup, practice, history. English, Bengali, Hindi | Built |
 | Speech recognition from the person's own recordings, on the phone, offline | Built. 94% right first on 25 ordinary words of 33 strangers ([docs/speech.md](docs/speech.md)). **Never tried on dysarthric speech** |
 | Report, text messages and call script from fixed templates | Built. Bengali and Hindi need a native speaker |
-| SMS from the SIM, call, location, retry | Built. The Android module has compiled but never run on a phone |
-| Server, caregiver page, dispatcher console ([docs/api.md](docs/api.md)) | Built. Runs on one computer, not hosted |
+| SMS from the SIM, call, location, retry | Built. The whole app builds on GitHub but has never run on a phone |
+| Server, caregiver page, dispatcher console ([docs/api.md](docs/api.md)) | Built. Not hosted ([docs/deploy.md](docs/deploy.md)) |
 | Calls to caregivers | Built with a simulated phone company. Needs an account |
 
 ### Roadmap
@@ -69,14 +69,15 @@ Accessibility targets: touch targets of at least 48 x 48, text contrast of 4.5:1
 
 ## Repository layout
 
-On `part-1-ui`:
-
 ```text
 apps/
   mobile/        Android app (Expo)
   web/           Web pages (Next.js)
 packages/
   shared/        Tokens, strings, fixtures, incident state machine
+services/api/    Server (FastAPI, SQLite)
+deploy/          Hosting files
+ml/tier1/        Accuracy test of the recogniser
 scripts/         paint-scene.py, which paints the app's scene pictures
 docs/            Design direction and implementation plans
 ```
@@ -88,7 +89,7 @@ You need Node 22, pnpm 10, JDK 21 and the Android SDK with an emulator. Developm
 ```powershell
 git clone https://github.com/Cyberclutch146/Awaz.git
 cd Awaz
-git switch part-1-ui
+git switch claude/adoring-ramanujan-j40yjj
 pnpm install
 ```
 
@@ -118,10 +119,11 @@ pnpm lint
 - Screen reader behaviour has not been checked by ear.
 - Bengali and Hindi strings need review by a native speaker.
 - There is no real dysarthric speech data or user testing behind the project yet.
-- Privacy and access control for medical details and the incident pages are still to be designed. Do not put real personal data into it.
+- Nobody but its author has checked its security, and no lawyer its privacy. Do not put real personal data into it.
 
 ## Documents
 
+- [Technical spec and the way to production](docs/tech-spec.md)
 - [Product requirements](Emergency_Voice_Bridge_PRD.md)
 - [Plan overview and decisions](docs/plan/00-overview.md). Where it disagrees with the requirements, it wins.
 - [Design direction](docs/design/direction.md)

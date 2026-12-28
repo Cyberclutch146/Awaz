@@ -4,10 +4,12 @@ Read this to resume. The plan stays the authority; this only adds what the plan 
 
 ## Where it stands
 
-- Branch `finish-screens`, cut from `part-1-ui` at `62017cf`. The base branch is `master`. Nothing has been pushed, at the owner's word.
+- Start with `docs/tech-spec.md`: how it works, what is unproven, and the ordered way to production.
+- Branch `claude/adoring-ramanujan-j40yjj`, on GitHub since 2026-12-28 at the owner's word. `master` and `part-1-ui` are older.
 - Parts 1 to 6 are built, on one day, without interviews (D20, D21). Every choice the owner would have been asked is a row in `00-overview.md`, D19 to D40. They have not looked at them yet.
-- After that, on `claude/adoring-ramanujan-j40yjj`, the owner approved a round of improvements from research: D41 to D50. Calls to contacts by themselves, 112 in the dialer, honest delivery states, larger targets, the readiness screen, the widget and the tile. State by state facts are in `docs/regions.md`.
+- After that the owner approved a round of improvements from research: D41 to D50. Calls to contacts by themselves, 112 in the dialer, honest delivery states, larger targets, the readiness screen, the widget and the tile. State by state facts are in `docs/regions.md`.
 - Then the backend was built out: D51 to D58, `docs/api.md`, and `docs/deploy.md` for putting it online. Nothing is online.
+- Last round: D59 to D64, web security headers, and checks on GitHub.
 - **Next:** a real phone. Then a person with dysarthric speech, because everything rests on whether the recogniser works for them.
 
 ## Where things are
@@ -34,19 +36,20 @@ Read this to resume. The plan stays the authority; this only adds what the plan 
 7. Which voices the phone has for Bengali and Hindi.
 8. Only then the development build and one real SMS to a teammate: two SIMs, no signal, flight mode, a long message in Bengali.
 9. Calls, to teammates who agreed: does the spoken message reach the other side through the speaker, or does the phone cancel it as echo? Does Awaz notice the end of a call? Does the next call wait while another is going on? Does the SMS turn from "Sent" to "Arrived"?
-10. The widget and the Quick Settings tile, also from the lock screen and after a restart.
+10. Sending behind a call: with the SOS sent and no signal, open another app for five minutes, get the signal back, and see whether the SMS goes. Then the same with the screen dark.
+11. The widget and the Quick Settings tile, also from the lock screen and after a restart.
 
 In a browser: the map tiles, the crop of the hill picture, the focus ring, and the console at 1280 and 1920.
 
 ## How it was checked
 
-No emulator, phone or browser was available.
+No emulator or phone was available. The app and the web pages ran in a real browser.
 
 - 214 tests of the shared code, 4 that run it against the real server, 84 of the server and 5 of the Kotlin rules.
 - After D41 to D50 every screen was photographed in a browser (React Native for the web) at 393 and 360 wide, light and dark, in three languages.
 - A rig outside the repo ran the app's real code with stand-ins for the native modules, laid it out with Yoga (React Native's own layout engine) and drew it. It tapped through every flow, spoke to it with real people's recordings (ordinary speech), and ran it against the real server: no signal, no internet, the app closed half way, a moved position.
 - The web pages ran from `next start` in jsdom against the same server.
-- The Kotlin was compiled against Android 15 and its rules were tested on a computer.
+- GitHub builds the whole Android app (a test build) and runs the Kotlin rules on every push. It has not been installed on a phone.
 - Two reviews by a fresh reader found 12 and 15 faults. All were reproduced first and then fixed.
 
 That is good at logic and layout. It says nothing about touch, sound, vibration, speed, real fonts, or whether a phone's SMS and GPS behave as documented.

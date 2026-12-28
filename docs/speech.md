@@ -31,7 +31,7 @@ For comparison, Google's small speech embedding model (1.3 MB) with the same mat
 
 ## How it works
 
-1. `listener.ts` cuts the microphone's stream into phrases. A pause has to last 1.1 s, because slow speech stops and starts.
+1. `listener.ts` cuts the microphone's stream into phrases. A pause has to last 2 s (1.1 or 3 s in settings), because slow speech stops and starts.
 2. `trim.ts` finds the speech in it, and `quality.ts` says what to change if a recording is poor.
 3. `features.ts` turns sound into 24 numbers every 20 ms: its shape, and how that is changing.
 4. `match.ts` lines two recordings up however fast each was said (dynamic time warping).

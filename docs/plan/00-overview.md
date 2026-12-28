@@ -70,6 +70,7 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D62 | **Old recordings (FR-17):** the readiness check says so after three months without a new recording. It is not shown on the home screen and stops nothing. | 2026-12-28 |
 | D63 | **Being in a call, or coming back to the app, counts as a sign of life,** so nobody on the phone with 112 is reported as not responding. | 2026-12-28 |
 | D64 | **No SQLCipher on the phone.** Android already encrypts the storage and backups are off. A lost key would make Awaz forget the contacts, which is worse in an emergency. | 2026-12-28 |
+| D65 | The owner asked for this work to be pushed. It went to `claude/adoring-ramanujan-j40yjj` only, after every commit was searched for keys, numbers and personal details. "Never push" stands for anything they have not asked for. GitHub runs the checks on every push and deploys nothing. | 2026-12-28 |
 
 Add a row here whenever an interview settles something new.
 ## PRD corrections (D8)

@@ -1,6 +1,6 @@
 # Running Awaz
 
-Nothing here contacts the real 112. No build can: emergency and other short numbers are refused in the app, in the Android module and in the server.
+Nothing here contacts the real 112. No build can call or text it by itself: emergency and other short numbers are refused in the app, in the Android module and in the server.
 
 ## 1. Just the app, on a phone (nothing is sent)
 
@@ -47,7 +47,7 @@ Only to people who have agreed, and never while anyone could take it for a real 
 
 Every other number is only pretended. In Expo Go the message opens in the phone's own messages app and you tap send there ("Send it yourself").
 
-To let Awaz send by itself, build it once with Android Studio's tools installed: `npx expo run:android` in `apps/mobile`, with the phone connected by USB. **The Android part (`modules/awaz-native`) has been compiled and its rules tested, but none of it, calls, widget and tile included, has ever run on a phone. Try it with one teammate first.**
+To let Awaz send by itself, build it once with Android Studio's tools installed: `npx expo run:android` in `apps/mobile`, with the phone connected by USB. **The Android part (`modules/awaz-native`) builds and its rules are tested, but none of it, calls, widget and tile included, has ever run on a phone. Try it with one teammate first.**
 
 ## 4. With calls to caregivers
 
