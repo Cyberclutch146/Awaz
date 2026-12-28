@@ -17,7 +17,10 @@ export type Ringing =
 export type RingerTools = {
   /** Resolves when the call is over. The phone cannot tell whether anyone answered. */
   call: (call: RelayCall) => Promise<'rang' | 'pretend'>;
-  /** Resolves when Awaz is on screen: Android starts no call from behind another app. */
+  /**
+   * Resolves when Awaz is on screen and the phone is in no other call: Android starts no call from behind another app,
+   * and a second call would put the first, perhaps to 112, on hold.
+   */
   front: (signal: AbortSignal) => Promise<void>;
   show: (ringing: Ringing | null) => void;
   tell: (attempt: ChannelAttempt) => void;

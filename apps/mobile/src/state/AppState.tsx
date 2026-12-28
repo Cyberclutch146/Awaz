@@ -1,6 +1,6 @@
 // Everything the app knows. Kept on the phone, and loaded before the first screen is drawn.
 import {
-  createRinger, deliveryPresets, eventsTo, fillReport, followUpText, fullNumber, incidentReducer, incidents, inIncident, initialMachine, phrases, t as translate, practiceQuestions, profile, relayScript, smsText,
+  createRinger, deliveryPresets, pause, eventsTo, fillReport, followUpText, fullNumber, incidentReducer, incidents, inIncident, initialMachine, phrases, t as translate, practiceQuestions, profile, relayScript, smsText,
   type AloneAnswer, type ChannelAttempt, type DeliveryPresetId, type Fix, type IncidentEvent, type IncidentState, type Locale,
   type Machine, type MedicalCard, type Message, type Ears, type FollowUp, type Helper, type PhraseId, type RegionId, type ReplyWent, type Report, type Ringing, type ScenarioId, type StringKey,
 } from '@awaz/shared';
@@ -12,7 +12,7 @@ import { newToken } from '../lib/ids';
 import { useLocation, worthTelling } from '../lib/location';
 import { office } from '../lib/office';
 import { usePermissions, type Allowance } from '../lib/permissions';
-import { canSendByHand, openEmergencyCall, ring } from '../lib/sms';
+import { canSendByHand, inCall, openEmergencyCall, ring } from '../lib/sms';
 import { canRecognise, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment } from '../speech/voice';
 import { useLocale } from '../theme/LocaleProvider';
 import { useSilence } from './useSilence';
@@ -107,6 +107,14 @@ const example: Saved = {
 };
 const MAX_HISTORY = 50;
 const firstOf = (c: Contact) => c.name.trim().split(/\s+/)[0];
+/** Resolves when Awaz is on screen and the phone is in no call, so that nothing Awaz starts puts a call to 112 on hold. */
+const free = async (signal: AbortSignal) => {
+  await onScreen(signal);
+  while (!signal.aborted && inCall()) {
+    await pause(1500, signal);
+    await onScreen(signal);
+  }
+};
 /** Resolves when Awaz is what the person sees. */
 const onScreen = (signal: AbortSignal) =>
   new Promise<void>((done) => {
@@ -246,7 +254,7 @@ function useAppValue() {
         const { settings: s, quiet: q, report: r } = now.current;
         return ring(c.phone, s.sayInCall && !q && r ? relayScript(c.language as Locale, r, false) : '', `${c.language}-IN`);
       },
-      front: onScreen,
+      front: free,
       show: setRinging,
       tell: (attempt) => dispatch({ type: 'CHANNEL_UPDATE', attempt }),
     }),
@@ -295,7 +303,10 @@ function useAppValue() {
           script: relayScript(c.language, report).slice(0, 2000),
         })),
         readers: [
-          { to: SIMULATED_112, name: null, first: smsText('en', report), state: 'waiting', then: [] },
+          // A release sends nothing there by itself. It offers a message by hand, where the state takes them.
+          ...(!REAL_112 || canSendByHand('', null, settings.region)
+            ? [{ to: REAL_112 ? '' : SIMULATED_112, name: null, first: smsText('en', report), state: 'waiting' as const, then: [] }]
+            : []),
           ...contacts.map((c) => ({ to: c.phone, name: firstOf(c), first: smsText(c.language, report), state: 'waiting' as const, then: [] })),
         ],
         page: API_URL ? 'waiting' : 'none',

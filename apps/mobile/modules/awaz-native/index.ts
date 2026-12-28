@@ -7,6 +7,8 @@ declare class AwazNative extends NativeModule<Events> {
   sendSms(to: string, text: string, incident: string): Promise<void>;
   /** Rings a contact and resolves when the call is over. An empty script says nothing aloud. */
   ring(to: string, script: string, language: string): Promise<void>;
+  /** Whether the phone is in any call, also one that Awaz did not start. */
+  inCall(): boolean;
   phoneState(): { sim: boolean; airplane: boolean; batteryFree: boolean };
   /** Languages this phone can speak without internet, like "bn". */
   offlineVoices(): Promise<string[]>;

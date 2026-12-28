@@ -26,6 +26,7 @@ class AwazNativeModule : Module() {
       Dialer(context).ring(to, script, language) { promise.resolve(null) }
     }
 
+    Function("inCall") { Dialer(context).inCall() }
     Function("phoneState") { PhoneState(context).read() }
     AsyncFunction("offlineVoices") { promise: Promise -> PhoneState(context).offlineVoices { promise.resolve(it) } }
     Function("openBatterySettings") { PhoneState(context).openBatterySettings() }

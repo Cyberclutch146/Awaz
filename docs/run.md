@@ -47,9 +47,17 @@ Only to people who have agreed, and never while anyone could take it for a real 
 
 Every other number is only pretended. In Expo Go the message opens in the phone's own messages app and you tap send there ("Send it yourself").
 
-To let Awaz send by itself, build it once with Android Studio's tools installed: `npx expo run:android` in `apps/mobile`, with the phone connected by USB. **The Android part (`modules/awaz-native`) has been compiled and its rules tested, but has never run on a phone. Try it with one teammate first.**
+To let Awaz send by itself, build it once with Android Studio's tools installed: `npx expo run:android` in `apps/mobile`, with the phone connected by USB. **The Android part (`modules/awaz-native`) has been compiled and its rules tested, but none of it, calls, widget and tile included, has ever run on a phone. Try it with one teammate first.**
 
-## 4. With real calls to caregivers
+## 4. With calls to caregivers
+
+There are two ways, and never both for one report.
+
+**From the phone's own SIM (no account needed).** On by default, in the Android build only. After Send, Awaz rings the contacts one after another: 8 seconds to stop it, the call on speaker with the message read aloud, then "Did they answer?". Two rounds. In a test build it rings only the numbers in the table above. Android gives no way of knowing whether a call was answered, so the person is asked.
+
+112 is different: Android lets no ordinary app dial it. Awaz opens the phone with the number filled in and the person presses call. In a test build that is the simulated number.
+
+**From a server.** Rings even when the phone is lost or off, and knows when someone answered.
 
 Needs a Twilio account (the owner's), and a server that Twilio can reach over https. A trial account calls only numbers verified there.
 

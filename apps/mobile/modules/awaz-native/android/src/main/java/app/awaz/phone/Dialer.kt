@@ -21,6 +21,8 @@ class Dialer(private val context: Context) {
   /** With a `script` the call goes on the speaker and the phone reads it out. `done` when the call is over. */
   fun ring(to: String, script: String, language: String, done: () -> Unit) {
     val number = Numbers.check(to)
+    // A second call would put the first on hold, and the first may be to 112.
+    check(!inCall()) { "Already in a call" }
     context.startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     val watch = CallWatch()
     val reader = if (script.isBlank()) null else Reader(script, language)
@@ -40,7 +42,7 @@ class Dialer(private val context: Context) {
     }, 1_000)
   }
 
-  private fun inCall() = audio != null && audio.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
+  fun inCall() = audio != null && audio.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
 
   @Suppress("DEPRECATION")
   private fun speaker() {

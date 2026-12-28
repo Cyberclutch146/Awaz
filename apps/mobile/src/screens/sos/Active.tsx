@@ -90,7 +90,7 @@ export function Active() {
   const summary = pretended ? t('sending.pretendHint') : practice ? t('sending.practice') : [
     got('sms112') && t('active.smsDelivered'),
     got('caregiverCall') && t('active.called', { name: called ?? firstName(contacts) }),
-  ].filter(Boolean).join('. ');
+  ].filter(Boolean).join(locale === 'en' ? '. ' : '। ');
 
   // Whoever asks or is on the way has answered.
   const far = progress(machine.channels, helpers.some((h) => !h.pretend) || machine.messages.some((m) => m.from === 'dispatcher' || m.from === 'caregiver'));

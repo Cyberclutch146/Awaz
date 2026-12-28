@@ -85,7 +85,7 @@ Mobile scale (sp, so it follows the system font size):
 | `display` | 40 / 48 | The phrase being recorded and the word just heard |
 | `message` | 32 / 40 | The message on its plate. Steps down to 28 / 36 when long or at large text. Never below 28 |
 | `headline` | 28 / 36 | Screen titles, "Help requested" |
-| `title` | 22 / 28 | Card titles, button labels on 96 dp actions |
+| `title` | 22 / 28 | Card titles, button labels on emergency actions |
 | `bodyLarge` | 18 / 26 | Default body text |
 | `body` | 16 / 24 | Supporting text |
 | `caption` | 14 / 20 | Meta. Nothing in the app is smaller than this |
@@ -97,7 +97,7 @@ Mobile scale (sp, so it follows the system font size):
 
 - 4 dp grid. Scale: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96.
 - Screen edge padding 20. Gap between any two touch targets at least 12; between Send and anything else at least 16.
-- Heights: emergency primary actions 96 dp; other primary actions 64; secondary 64; quick-reply tiles at least 88; picture-grid tiles at least 104. Nothing tappable under 48 × 48. Key edges are 4, the SOS slab's is 8.
+- Heights: emergency actions, quick-reply tiles and picture-grid tiles at least 116 dp (D44); other primary actions 64; secondary 64. Picture tiles stand two in a row on a phone under 412 dp wide. Nothing tappable under 48 × 48. Key edges are 4, the SOS slab's is 8.
 - Primary actions are full width and sit at the bottom, so either hand reaches them. At large text only the first action stays pinned; the rest move to the end of the page. Listening and recording keep both rows, because the way out must always show.
 - Rows that belong together are joined into one group, not separate cards.
 - Nothing important lives only in a corner.

@@ -93,6 +93,14 @@ describe('office', () => {
     expect(seen.slice(0, 3)).toEqual(['sms112 queued', 'caregiverSms queued', 'incidentPage queued']);
   });
 
+  it('shows no row for the emergency number when nothing goes there', async () => {
+    const s = setup();
+    s.office.send(packet({ readers: packet().readers.slice(1) }), s.ears);
+    await later(10);
+    expect(s.rows.sms112).toBeUndefined();
+    expect(s.rows.caregiverSms.status).toBe('delivered');
+  });
+
   it('waits longer each time, up to a minute, and never gives up', async () => {
     const s = setup({ sms: () => noSignal });
     s.office.send(packet({ readers: [packet().readers[0]] }), s.ears);

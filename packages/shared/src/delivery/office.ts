@@ -427,7 +427,7 @@ export function createOffice(tools: Tools) {
     /** Every row the person sees starts as queued, so one early failure never reads as "all failed". */
     send(packet: Packet, ears: Ears) {
       const rows: Channel[] = [
-        'sms112',
+        ...(packet.readers.some((r) => r.name === null) ? (['sms112'] as const) : []),
         ...(packet.readers.some((r) => r.name !== null) ? (['caregiverSms'] as const) : []),
         ...(packet.page === 'waiting' ? (['incidentPage'] as const) : []),
       ];

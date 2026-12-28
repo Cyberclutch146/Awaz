@@ -44,7 +44,8 @@ function useSecondsTo(until: number) {
 /** Who is being called. Every step can be stopped with one big button. */
 export function RingCard() {
   const { t } = useLocale();
-  const { ringing, ringer } = useApp();
+  const { ringing } = useApp();
+  const ringer = useRingButtons();
   const said = !ringing
     ? ''
     : ringing.step === 'calling'
@@ -73,24 +74,37 @@ export function RingCard() {
   );
 }
 
+/** Every press is a sign of life, so it also holds back "Person not responding". */
+function useRingButtons() {
+  const { ringer, stillHere } = useApp();
+  const alive = <A extends unknown[]>(press: (...a: A) => void) => (...a: A) => {
+    stillHere();
+    press(...a);
+  };
+  return { stop: alive(ringer.stop), now: alive(ringer.now), again: alive(ringer.again), answered: alive(ringer.answered) };
+}
+
 function Soon({ name, until }: { name: string; until: number }) {
   const { t } = useLocale();
-  const { ringer } = useApp();
+  const ringer = useRingButtons();
   const seconds = useSecondsTo(until);
   return (
     <Card>
       <Text role="title" weight={700} accessibilityRole="header">
         {t('ring.soon', { name, seconds })}
       </Text>
-      <Button size="emergency" variant="neutral" icon="phone-off" label={t('ring.stop')} onPress={ringer.stop} />
-      <Button variant="neutral" icon="phone" label={t('ring.now')} onPress={ringer.now} />
+      {/* Side by side, so that 112 below stays in view on a small phone. */}
+      <View style={{ flexDirection: 'row', gap: space[12] }}>
+        <Button grow size="emergency" variant="neutral" label={t('ring.stop')} onPress={ringer.stop} />
+        <Button grow size="emergency" variant="neutral" label={t('ring.now')} onPress={ringer.now} />
+      </View>
     </Card>
   );
 }
 
 function Ask({ until }: { until: number }) {
   const { t } = useLocale();
-  const { ringer } = useApp();
+  const ringer = useRingButtons();
   const seconds = useSecondsTo(until);
   return (
     <>

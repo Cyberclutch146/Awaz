@@ -39,6 +39,15 @@ export async function ring(to: string, script: string, language: string): Promis
   return 'rang';
 }
 
+/** Whether the phone is in any call. One more would put it on hold, and it may be the one to 112. */
+export const inCall = () => {
+  try {
+    return AwazNative?.inCall() ?? false;
+  } catch {
+    return false;
+  }
+};
+
 const emergency = (way: 'call' | 'text', region: RegionId | null) =>
   emergencyNumber(way, region ?? 'other', REAL_112, mayContact(SIMULATED_112, MAY_CONTACT));
 
