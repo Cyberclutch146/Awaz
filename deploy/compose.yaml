@@ -1,0 +1,40 @@
+# See docs/deploy.md. Reads deploy/.env, which is never committed.
+services:
+  api:
+    build: { context: .., dockerfile: deploy/api.Dockerfile }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    volumes: ["data:/data"]
+    environment:
+      AWAZ_MODE: production
+      AWAZ_DATA_KEY: ${AWAZ_DATA_KEY:?make one with the admin command}
+      AWAZ_PUBLIC_URL: https://${API_HOST:?}
+      AWAZ_WEB_ORIGINS: https://${WEB_HOST:?}
+      # Only Caddy can reach it, and Caddy does not pass on what a visitor claims to be.
+      AWAZ_TRUSTED_PROXIES: "*"
+      AWAZ_METRICS_KEY: ${AWAZ_METRICS_KEY:-}
+      AWAZ_RELAY: ${AWAZ_RELAY:-off}
+      AWAZ_RELAY_NUMBERS: ${AWAZ_RELAY_NUMBERS:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args: { NEXT_PUBLIC_API_URL: "https://${API_HOST:?}" }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { API_HOST: "${API_HOST:?}", WEB_HOST: "${WEB_HOST:?}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [api, web]
+
+volumes: { data: {}, certificates: {} }

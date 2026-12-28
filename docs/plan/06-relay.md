@@ -1,6 +1,6 @@
 # Part 6 — caregiver relay call
 
-**Status:** built 2026-12-28 with a simulated phone company and an untried Twilio adapter (D39). **Open:** an account, how the voices sound, a real call.
+**Status:** built 2026-12-28 with a simulated phone company and an untried Twilio adapter (D39), and backup SMS, hanging up and caps (D54, D56). **Open:** an account, how the voices sound, a real call.
 
 **Goal:** when an incident is created, each caregiver's phone rings, a voice reads the report, and pressing 1 records an acknowledgement on the timeline.
 

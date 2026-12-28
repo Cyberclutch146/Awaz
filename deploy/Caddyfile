@@ -1,0 +1,19 @@
+# Gets and renews the https certificates by itself.
+{
+	# No access log is kept, here either: the link is the only key to an incident, and it is in the address.
+	admin off
+}
+
+{$API_HOST} {
+	header Strict-Transport-Security "max-age=31536000"
+	respond /metrics 404
+	request_body {
+		max_size 256KB
+	}
+	reverse_proxy api:8000
+}
+
+{$WEB_HOST} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:3000
+}

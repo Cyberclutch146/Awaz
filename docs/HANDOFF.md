@@ -7,6 +7,7 @@ Read this to resume. The plan stays the authority; this only adds what the plan 
 - Branch `finish-screens`, cut from `part-1-ui` at `62017cf`. The base branch is `master`. Nothing has been pushed, at the owner's word.
 - Parts 1 to 6 are built, on one day, without interviews (D20, D21). Every choice the owner would have been asked is a row in `00-overview.md`, D19 to D40. They have not looked at them yet.
 - After that, on `claude/adoring-ramanujan-j40yjj`, the owner approved a round of improvements from research: D41 to D50. Calls to contacts by themselves, 112 in the dialer, honest delivery states, larger targets, the readiness screen, the widget and the tile. State by state facts are in `docs/regions.md`.
+- Then the backend was built out: D51 to D58, `docs/api.md`, and `docs/deploy.md` for putting it online. Nothing is online.
 - **Next:** a real phone. Then a person with dysarthric speech, because everything rests on whether the recogniser works for them.
 
 ## Where things are
@@ -41,7 +42,7 @@ In a browser: the map tiles, the crop of the hill picture, the focus ring, and t
 
 No emulator, phone or browser was available.
 
-- 213 tests of the shared code, 53 of the server and 5 of the Kotlin rules.
+- 214 tests of the shared code, 4 that run it against the real server, 84 of the server and 5 of the Kotlin rules.
 - After D41 to D50 every screen was photographed in a browser (React Native for the web) at 393 and 360 wide, light and dark, in three languages.
 - A rig outside the repo ran the app's real code with stand-ins for the native modules, laid it out with Yoga (React Native's own layout engine) and drew it. It tapped through every flow, spoke to it with real people's recordings (ordinary speech), and ran it against the real server: no signal, no internet, the app closed half way, a moved position.
 - The web pages ran from `next start` in jsdom against the same server.

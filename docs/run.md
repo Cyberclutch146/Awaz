@@ -32,7 +32,7 @@ $env:EXPO_PUBLIC_API_URL="http://COMPUTER:8000"; $env:EXPO_PUBLIC_WEB_URL="http:
 pnpm --filter mobile start --clear
 ```
 
-Send a report on the phone, then open `http://COMPUTER:3000/dispatch` with the key. Questions asked there are read out on the phone. The caregiver's link is `http://COMPUTER:3000/i/` and the 22 letters; it is in the SMS.
+Send a report on the phone, then open `http://COMPUTER:3000/dispatch`. Until a dispatcher has been added, any name with the key as password opens it. To add one: `uv run python -m awaz_api.admin add-dispatcher Asha` in `services/api`. Questions asked there are read out on the phone. The caregiver's link is `http://COMPUTER:3000/i/` and the 22 letters; it is in the SMS.
 
 Windows may ask whether Python and Node may be reached from the network: allow private networks.
 
@@ -61,13 +61,14 @@ There are two ways, and never both for one report.
 
 Needs a Twilio account (the owner's), and a server that Twilio can reach over https. A trial account calls only numbers verified there.
 
-`AWAZ_RELAY=twilio`, `AWAZ_RELAY_NUMBERS` (the only numbers ever called), `AWAZ_PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. With any of the last four missing the server does not start; with no listed numbers it rings nobody.
+`AWAZ_RELAY=twilio`, `AWAZ_RELAY_NUMBERS` (the only numbers ever called or texted), `AWAZ_PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. With any of the last four missing the server does not start; with no listed numbers it rings nobody.
 
 ## Checks
 
 | What | Command |
 |---|---|
 | Types, tests, lint | `pnpm typecheck`, `pnpm test`, `pnpm lint` |
+| Phone's delivery code against the real server | `pnpm --filter @awaz/shared test:live` |
 | Server | `uv run pytest`, `uv run ruff check .` in `services/api` |
 | Android module | `gradlew :awaz-native:testDebugUnitTest` in `apps/mobile/android`, after `npx expo prebuild` |
 | Recogniser's accuracy | `docs/speech.md` |

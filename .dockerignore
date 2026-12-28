@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+**/.venv
+**/.expo
+**/__pycache__
+**/*.db*
+**/.env
+.git
+ml
+docs

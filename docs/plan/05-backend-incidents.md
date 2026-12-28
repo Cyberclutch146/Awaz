@@ -1,6 +1,6 @@
 # Part 5 — backend and live incidents
 
-**Status:** built 2026-12-28 with FastAPI and SQLite in place of Firebase (D38), `docs/api.md`. **Open:** hosting, https, sign-in for dispatchers.
+**Status:** built 2026-12-28 with FastAPI and SQLite in place of Firebase (D38), `docs/api.md`. Built out the same day with sealed storage, sign-in, receipts, erasing and hosting files (D51 to D58). **Open:** a host and a domain, `docs/deploy.md`.
 
 **Goal:** an incident sent from the phone appears live on the caregiver page and the dispatcher console, and questions flow back to the phone.
 
