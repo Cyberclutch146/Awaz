@@ -1,6 +1,6 @@
 # Part 2 — report schema, slot filler and templates
 
-**Status:** needs an interview before it is detailed. Milestones only.
+**Status:** built on 2026-12-28 without an interview (D21). The answers chosen are D22 to D26. Code: `packages/shared/src/report/`, tests: `report.test.ts`. Still open: a native speaker for the Bengali and Hindi in `words.ts`.
 
 **Goal:** the hand-written fixture messages from Part 1 are replaced by a real, tested composer: recognised phrases plus profile plus location become a report, and the report becomes text in three languages.
 

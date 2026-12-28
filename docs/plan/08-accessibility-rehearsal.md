@@ -1,6 +1,6 @@
 # Part 8 — accessibility audit, rehearsal and demo safety
 
-**Status:** needs an interview before it is detailed. Milestones only.
+**Status:** not started: every milestone needs a phone or a person. What a computer can check is checked in every run (contrast, 48 dp targets, overlaps, large text, labels).
 
 **Goal:** the finished product passes a full accessibility audit on real hardware and survives ten end-to-end rehearsals.
 

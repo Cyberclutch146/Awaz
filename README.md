@@ -4,7 +4,7 @@
 
 > [!WARNING]
 > **This is not a working emergency service. Do not rely on it.**
-> The current build runs on mock data. It does not listen, recognise speech, send messages, place calls or contact anyone. Every non-production build shows a simulated emergency number, labelled "Simulated 112", and must never contact the real one.
+> It has never run on a real phone or heard real dysarthric speech. No build can reach the real 112: the emergency number is a stand-in, labelled "Simulated 112".
 
 ## The problem
 
@@ -20,21 +20,20 @@ Awaz is meant to act as an interpreter. It learns the person's own voice, turns 
 4. Confirm. The report is sent.
 5. Follow the incident: delivery state, replies and follow-ups.
 
-The planned channels are an SMS from the phone's own SIM, a call with spoken output, and an automated call to a caregiver. None of these is built yet.
+The channels are an SMS from the phone's own SIM, a live page that the family opens from the SMS, and an automated call to each caregiver. How to run each, and what is only pretended by default: [docs/run.md](docs/run.md).
 
 ## Status
 
-Early development. Part 1, the interface on mock data, is in progress.
+A complete prototype, checked by tests and by running the app's code on a computer, and waiting for its first real phone.
 
-**The app code is on the [`part-1-ui`](https://github.com/Cyberclutch146/Awaz/tree/part-1-ui) branch.** The `master` branch holds the planning documents.
-
-| Done on `part-1-ui` | Not built yet |
+| Part | State |
 |---|---|
-| Workspace, design tokens with contrast tests | Picture grid, confirm, sending and active-incident screens |
-| Interface strings in English, Bengali and Hindi | Onboarding, voice enrolment, practice, settings |
-| Incident state machine and fixtures | Caregiver page and dispatcher console (the web app is a placeholder) |
-| App theme, fonts and UI primitives | Microphone capture and speech recognition |
-| Home screen, listening screen, developer panel | SMS, calls, storage and backend |
+| Android app: SOS, speech or pictures, confirm, send, conversation, setup, practice, history. English, Bengali, Hindi | Built |
+| Speech recognition from the person's own recordings, on the phone, offline | Built. 94% right first on 25 ordinary words of 33 strangers ([docs/speech.md](docs/speech.md)). **Never tried on dysarthric speech** |
+| Report, text messages and call script from fixed templates | Built. Bengali and Hindi need a native speaker |
+| SMS from the SIM, call, location, retry | Built. The Android module has compiled but never run on a phone |
+| Server, caregiver page, dispatcher console ([docs/api.md](docs/api.md)) | Built. Runs on one computer, not hosted |
+| Calls to caregivers | Built with a simulated phone company. Needs an account |
 
 ### Roadmap
 

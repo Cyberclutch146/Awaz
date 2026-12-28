@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Colours, type and corners come from packages/shared/src/tokens.ts through the variables set in
+   app/layout.tsx. The default palette and type scale are switched off, so only token names work. */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hairline: var(--hairline);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-secondary: var(--textSecondary);
+  --color-muted: var(--textMuted);
+  --color-action: var(--action);
+  --color-action-edge: var(--actionEdge);
+  --color-on-action: var(--onAction);
+  --color-lamp: var(--lamp);
+  --color-on-lamp: var(--onLamp);
+  --color-sign: var(--sign);
+  --color-on-sign: var(--onSign);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+
+  --font-*: initial;
+  --font-sans: var(--font-latin), var(--font-bengali), var(--font-devanagari), sans-serif;
+  --font-mono: var(--font-code), monospace;
+
+  --text-*: initial;
+  --text-message: 32px;
+  --text-message--line-height: 40px;
+  --text-headline: 28px;
+  --text-headline--line-height: 36px;
+  --text-title: 22px;
+  --text-title--line-height: 28px;
+  --text-large: 18px;
+  --text-large--line-height: 26px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-caption: 14px;
+  --text-caption--line-height: 20px;
+
+  --radius-*: initial;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-inner: 12px;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-latin), var(--font-bengali), var(--font-devanagari), sans-serif;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  /* Matras above and below the line need the room. */
+  :lang(bn),
+  :lang(hi) {
+    line-height: 1.6;
+  }
+  :focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none;
+    }
+  }
+}
+
+/* The map keeps its own colours; only its frame follows the page. */
+.leaflet-container.leaflet-container {
+  background: var(--raised);
+  font: inherit;
+  z-index: 0;
+}

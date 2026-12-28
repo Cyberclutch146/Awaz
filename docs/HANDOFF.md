@@ -1,0 +1,47 @@
+# Handoff, 2026-12-28
+
+Read this to resume. The plan stays the authority; this only adds what the plan does not say. Overwrite it at the next handoff.
+
+## Where it stands
+
+- Branch `finish-screens`, cut from `part-1-ui` at `62017cf`. The base branch is `master`. Nothing has been pushed, at the owner's word.
+- Parts 1 to 6 are built, on one day, without interviews (D20, D21). Every choice the owner would have been asked is a row in `00-overview.md`, D19 to D40. They have not looked at them yet.
+- **Next:** a real phone. Then a person with dysarthric speech, because everything rests on whether the recogniser works for them.
+
+## Where things are
+
+| Piece | Where |
+|---|---|
+| Report, messages, call script | `packages/shared/src/report`, `packages/shared/schema/report.v1.json` |
+| Recogniser and the cutting of sound into phrases | `packages/shared/src/speech`, accuracy test in `ml/tier1` |
+| Delivery: every message, retry, restart, the end. No React in it | `packages/shared/src/delivery/office.ts` |
+| What the app knows, and how it is wired together | `apps/mobile/src/state/AppState.tsx` |
+| Everything that touches the phone: SMS, location, permissions, storage, settings of the build | `apps/mobile/src/lib` |
+| Sending from the SIM | `apps/mobile/modules/awaz-native` (Kotlin) |
+| Server | `services/api`, `docs/api.md` |
+| Live or demo data on the web pages | `apps/web/src/state` |
+
+## Check first on a phone
+
+1. `docs/run.md`, step 1, then step 2. In Expo Go.
+2. Record three phrases five times and speak them, in a quiet room and with a fan or TV on. Does it wait long enough after a slow speaker (1.1 s of silence)?
+3. Home at font scale 2.0 in Hindi: no phrase may lose its last word (R2).
+4. Typing in the forms: the keyboard must not cover the field or the main button.
+5. TalkBack by ear on listening, confirm, sending and the question.
+6. Whether the hill moves smoothly while it listens, and how long recognition takes (416 ms on a server for 25 phrases).
+7. Which voices the phone has for Bengali and Hindi.
+8. Only then the development build and one real SMS to a teammate: two SIMs, no signal, flight mode, a long message in Bengali.
+
+In a browser: the map tiles, the crop of the hill picture, the focus ring, and the console at 1280 and 1920.
+
+## How it was checked
+
+No emulator, phone or browser was available.
+
+- 197 tests of the shared code and 51 of the server.
+- A rig outside the repo ran the app's real code with stand-ins for the native modules, laid it out with Yoga (React Native's own layout engine) and drew it. It tapped through every flow, spoke to it with real people's recordings (ordinary speech), and ran it against the real server: no signal, no internet, the app closed half way, a moved position.
+- The web pages ran from `next start` in jsdom against the same server.
+- The Kotlin was compiled against Android 15 and its rules were tested on a computer.
+- Two reviews by a fresh reader found 12 and 15 faults. All were reproduced first and then fixed.
+
+That is good at logic and layout. It says nothing about touch, sound, vibration, speed, real fonts, or whether a phone's SMS and GPS behave as documented.

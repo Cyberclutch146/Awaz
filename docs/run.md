@@ -1,0 +1,65 @@
+# Running Awaz
+
+Nothing here contacts the real 112. No build can: emergency and other short numbers are refused in the app, in the Android module and in the server.
+
+## 1. Just the app, on a phone (nothing is sent)
+
+Needs Node 22 and pnpm 10 on the computer, and **Expo Go** on the phone, both on the same Wi-Fi.
+
+```
+pnpm install
+pnpm --filter mobile start
+```
+
+Scan the QR code with Expo Go. It opens as the made-up Arun Mukherjee, with a scripted voice and scripted deliveries (the **Dev** button changes them). To use it as yourself: **Settings, Delete everything**, then **Finish setup**, and record at least three phrases, three times each. From then on SOS really listens to you. Messages are shown as "Test only. Nothing was sent."
+
+## 2. With the live pages
+
+Find the computer's address on the Wi-Fi (`ipconfig`, for example 192.168.1.5) and use it in place of `COMPUTER` below. In three terminals, from the repo root, in PowerShell:
+
+```
+# the server
+cd services/api
+$env:AWAZ_DISPATCH_KEY="choose-a-key"; $env:AWAZ_RELAY="simulated"; $env:AWAZ_WEB_ORIGINS="http://COMPUTER:3000"
+uv run python -m awaz_api --host 0.0.0.0
+
+# the web pages
+$env:NEXT_PUBLIC_API_URL="http://COMPUTER:8000"
+pnpm --filter web build; pnpm --filter web start
+
+# the app
+$env:EXPO_PUBLIC_API_URL="http://COMPUTER:8000"; $env:EXPO_PUBLIC_WEB_URL="http://COMPUTER:3000"
+pnpm --filter mobile start --clear
+```
+
+Send a report on the phone, then open `http://COMPUTER:3000/dispatch` with the key. Questions asked there are read out on the phone. The caregiver's link is `http://COMPUTER:3000/i/` and the 22 letters; it is in the SMS.
+
+Windows may ask whether Python and Node may be reached from the network: allow private networks.
+
+## 3. With real messages to a teammate
+
+Only to people who have agreed, and never while anyone could take it for a real emergency. Add to the app's settings above:
+
+| Setting | What it is |
+|---|---|
+| `EXPO_PUBLIC_SIMULATED_112` | A teammate's mobile number, with +91. It plays the part of 112 |
+| `EXPO_PUBLIC_TEST_CONTACTS` | More mobile numbers that may be written to, separated by commas |
+
+Every other number is only pretended. In Expo Go the message opens in the phone's own messages app and you tap send there ("Send it yourself").
+
+To let Awaz send by itself, build it once with Android Studio's tools installed: `npx expo run:android` in `apps/mobile`, with the phone connected by USB. **The Android part (`modules/awaz-native`) has been compiled and its rules tested, but has never run on a phone. Try it with one teammate first.**
+
+## 4. With real calls to caregivers
+
+Needs a Twilio account (the owner's), and a server that Twilio can reach over https. A trial account calls only numbers verified there.
+
+`AWAZ_RELAY=twilio`, `AWAZ_RELAY_NUMBERS` (the only numbers ever called), `AWAZ_PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. With any of the last four missing the server does not start; with no listed numbers it rings nobody.
+
+## Checks
+
+| What | Command |
+|---|---|
+| Types, tests, lint | `pnpm typecheck`, `pnpm test`, `pnpm lint` |
+| Server | `uv run pytest`, `uv run ruff check .` in `services/api` |
+| Android module | `gradlew :awaz-native:testDebugUnitTest` in `apps/mobile/android`, after `npx expo prebuild` |
+| Recogniser's accuracy | `docs/speech.md` |

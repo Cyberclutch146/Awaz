@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Awaz",
+    "slug": "awaz",
+    "scheme": "awaz",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "app.awaz.mobile",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      "expo-localization",
+      "expo-splash-screen",
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Awaz listens for the phrases you recorded.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Awaz tells the people who help you where you are."
+        }
+      ]
+    ]
+  }
+}

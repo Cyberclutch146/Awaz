@@ -1,6 +1,6 @@
 # Part 4 — enrolment audio and the Tier 1 recogniser
 
-**Status:** needs an interview before it is detailed. Milestones only.
+**Status:** milestones 1, 2, 6, 7 and 9 built on 2026-12-28, on the phone and without a server (D27 to D31). Milestones 3, 5 and 8 are replaced by the on-device matcher. **Milestone 4 is open: no dysarthric speech has been tested.** Everything else in `docs/speech.md`.
 
 **Goal:** the app records the user's real voice, and a recogniser built from those recordings replaces the scripted scenarios.
 

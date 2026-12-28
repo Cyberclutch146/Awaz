@@ -1,0 +1,16 @@
+// What this build may contact. Set when it is built; see docs/run.md. Nothing is set by default, and then nothing leaves the phone.
+const list = (text = '') => text.split(',').map((x) => x.trim()).filter(Boolean);
+const bare = (url = '') => url.trim().replace(/\/+$/, '');
+
+export const API_URL = bare(process.env.EXPO_PUBLIC_API_URL);
+export const WEB_URL = bare(process.env.EXPO_PUBLIC_WEB_URL);
+/** Stands in for 112: the number of a teammate who knows. Never a short number, `mayContact` refuses those. */
+export const SIMULATED_112 = (process.env.EXPO_PUBLIC_SIMULATED_112 ?? '').trim();
+
+const production = process.env.EXPO_PUBLIC_BUILD === 'production';
+/** A test build texts and calls only the people on its list. */
+export const MAY_CONTACT = production ? 'anyone' : [SIMULATED_112, ...list(process.env.EXPO_PUBLIC_TEST_CONTACTS)];
+/** Show how sending would look, marked as pretended, for whoever is not on the list. */
+export const PRETEND = !production && (__DEV__ || process.env.EXPO_PUBLIC_PRETEND === '1');
+/** Without any of these, development plays the scripted deliveries of the dev panel for the example person. */
+export const CONNECTED = !!(API_URL || SIMULATED_112);

@@ -1,6 +1,6 @@
 # Part 3 — native SMS, call and delivery
 
-**Status:** needs an interview before it is detailed. Milestones only.
+**Status:** built 2026-12-28, D32 to D37, `docs/run.md`. **Open:** the Android module has compiled and passed its rules, never run on a phone; the spike of milestone 2; what the far end hears in a call. Sending stops while Android has the app paused (no foreground service yet).
 
 **Goal:** the Send button sends a real SMS from the phone's SIM to a simulated 112 number, and the sending screen shows real delivery states.
 

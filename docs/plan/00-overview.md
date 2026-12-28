@@ -16,9 +16,38 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D8 | The PRD is followed in its corrected form (see "PRD corrections" below). | 2026-12-08 |
 | D9 | Part 1 is planned task by task. Later parts are milestone-level and each gets its own interview before it is detailed. | 2026-12-08 |
 | D10 | Claude interviews the owner before each part and before any non-trivial or off-plan change. Trivial fixes and tasks already specified in a plan proceed without one. | 2026-12-08 |
+| D11 | The surreal motif is a painted, Magritte-like picture (hill, lone window, disc) on the welcome screen, recording intro, practice intro, empty states and web not-found pages. The listening and recording screens keep the line version, as the microphone meter. Claude makes the pictures and chooses: painted in code by `scripts/paint-scene.py`, because Spline and Canva could not be reached; the owner approved the result. Replaces the "no generated images" rule for those places. Made at Checkpoint A. | 2026-12-08 |
+| D12 | The owner weighed shipping a PWA first and kept the native Android app. The plan is unchanged. | 2026-12-08 |
+| D13 | The opt-in no-response timer may send from listening, the picture grid and the confirm screen. The report is always marked `user_confirmed: false` and carries the phrases already chosen, or the generic "needs help" report if there are none. During an active incident the timer only adds a "Person not responding" message to the conversation. It stays off by default. Extends the PRD diagram, which shows listening only. | 2026-12-08 |
+| D14 | Neutral buttons, chips and tiles get a `textMuted` border, as `Field` has. Hairlines are for dividers and card edges only. The owner looks at before-and-after screenshots before it is committed. | 2026-12-08 |
+| D15 | SOS on home always starts a fresh listening session. A report that was started and not sent is cancelled first. There is no "Return to report". What Back does on the picture grid is still open (task 1.9). | 2026-12-08 |
+| D16 | "Change" on the confirm screen discards every phrase heard and chosen and starts speaking from zero. | 2026-12-08 |
+| D17 | Buttons whose screens are not built yet (Practice, Settings, Finish setup) are disabled. In any build that is not a development build, SOS goes to the picture grid until Part 4 replaces the fake microphone. | 2026-12-08 |
+| D18 | "The standard four" screenshots become five: Hindi in the light theme is added. | 2026-12-08 |
+| D19 | The look is replaced. The owner asked, out loud, for several styles to be researched and critiqued, because the app "does not look good", and for something very user friendly and made for a phone. Chosen: the emergency sign in the colours of the painted hill. Ruled out: a full public-safety sign system (if every category has its own colour field, SOS stops standing out), Material 3 Expressive (looks like the phone's own settings), and a warm, tactile style throughout (reads as a children's app). Replaces D14. Details in `direction.md`. | 2026-12-28 |
+| D20 | The rest of Part 1 was built in one go on branch `finish-screens`, without stopping at Checkpoints B and C, at the owner's request to finish the screens first. Those checkpoints and D are still owed to the owner. | 2026-12-28 |
+| D21 | On a call the owner asked for as much of the app as possible to be built without stopping to ask: screens, backend, speech recognition. So Parts 2 to 6 are built without an interview, and each choice that would have been asked is a row here. Still not allowed: pushing, spending, accounts, keys, real numbers. | 2026-12-28 |
+| D22 | **The SMS to the emergency number is in English only.** Every control room reads it, and Bengali or Hindi costs three times as many parts. Contacts get theirs in their own language. Names and addresses typed in Bengali or Hindi are spelled in Latin letters in the English one. | 2026-12-28 |
+| D23 | **SMS budget: 3 parts in GSM-7, 5 in other scripts.** Details are given up in a fixed order until it fits. What happened, who, where and the link always stay (`render.ts`). | 2026-12-28 |
+| D24 | **One JSON Schema** (`packages/shared/schema/report.v1.json`) is the source for the report. The TypeScript type is generated from it and the server checks against the same file. Added to the PRD's version: tier 3 (chosen by hand), `at_home`, `medical.shared`, `medical.notes`. The doctor's name and all phone numbers stay on the phone. | 2026-12-28 |
+| D25 | **"I am outside" takes the home address out of the message**, so nobody is sent to an empty house. Coordinates always stay. | 2026-12-28 |
+| D26 | Phrases never set more than they say. "Chest pain" leaves `who` unknown; "I fell" sets it to the person. With two emergencies the order is fire, medical, crime, accident, and both stay in the text. | 2026-12-28 |
+| D27 | **The recogniser compares, it does not transcribe**, and is plain TypeScript on the phone: no model, no server, no download, works in Expo Go. This answers Part 4's questions about a server and about audio leaving the phone: none does. On ordinary voices it matched a small neural model. It is untested on dysarthric speech. See `docs/speech.md`. | 2026-12-28 |
+| D28 | **Recordings are not kept as sound**, only as loudness in 26 bands. They stay in the app's private database, with Android backup switched off, and "Delete everything" erases them. | 2026-12-28 |
+| D29 | The app asks "Which one did you say?" from 0.15 up, not 0.40, because the right phrase was nearly always among the three. Phrases the person confirms by sending are learned as new takes. | 2026-12-28 |
+| D30 | Three good takes are enough to use a phrase; five is still the goal. A phrase that its own takes cannot tell apart from others is marked "Record again". | 2026-12-28 |
+| D31 | With no microphone, or no yes to it, SOS opens the pictures by itself. An incident survives the app being closed. | 2026-12-28 |
+| D32 | **No build can reach the real 112.** Only full mobile numbers are ever contacted, so 112, 100, 108 and every other short number are refused in three places (app, Android module, server). A test build also contacts only the numbers on its list. Going live with 112 needs an agreement with its operator and a change to that code on purpose. | 2026-12-28 |
+| D33 | Whoever is not on the test list is **pretended**, and the screen says "Test only. Nothing was sent." The same goes for calls by the simulated phone company. Only a real message or an answered call counts as "Help requested"; a live page or a dialled call does not. | 2026-12-28 |
+| D34 | **Order of delivery:** all SMS and the live page at once, trying again after 5, 10, 20, 40 and then every 60 seconds until it works or the incident ends. "Also call on speaker" starts after the first SMS or its first failure, because the call covers the screen. | 2026-12-28 |
+| D35 | In Expo Go and on iPhones an app cannot send SMS by itself, so "Send it yourself" opens the phone's messages with the text ready. Android does not say whether it went, so the app asks. | 2026-12-28 |
+| D36 | **The person's answers go to the live page while it works, and by SMS when it does not.** The end, a new position and "not responding" go by SMS to everyone who got the first message. | 2026-12-28 |
+| D37 | **Position:** what the phone already knows at once, then better for 30 seconds, or as long as it takes to get a first one. Looked for again when older than 90 seconds. Helpers hear of a change of 50 m. | 2026-12-28 |
+| D38 | **The link is enough to see one incident** (128 random bits, gone 24 hours after the end). Health details are on it only with the person's yes. A phone code for caregivers would cost the minutes that matter. The dispatcher's console needs a key. FastAPI with SQLite and waiting requests, not Firebase: no account needed, and it runs on one computer at a demo. | 2026-12-28 |
+| D39 | **Relay calls:** one caregiver after another, two rounds, 1 means "I am going", anything else repeats. Twilio is written and tested against a stand-in; there is no account. Only listed numbers are called. | 2026-12-28 |
+| D40 | The timer of D13 starts with SOS when it is switched on, and the screen counts down "Asking for help in 20 s" with "Not yet". What was sent that way is not learned from. | 2026-12-28 |
 
 Add a row here whenever an interview settles something new.
-
 ## PRD corrections (D8)
 
 | PRD location | As written | Corrected |
@@ -38,14 +67,14 @@ Add a row here whenever an interview settles something new.
 
 | Part | File | What it delivers | Depth | Status |
 |---|---|---|---|---|
-| 1 | `01-ui.md` | UI skeleton: Android app, caregiver page, dispatcher console, on mock data | Task by task | Not started |
-| 2 | `02-report-schema.md` | Report schema, slot filler, message templates in three languages | Milestones | Needs interview |
-| 3 | `03-native-sms-call.md` | Kotlin module: SMS from the SIM, call, speaker; delivery with retry | Milestones | Needs interview |
-| 4 | `04-enrolment-tier1.md` | Real recording, quality checks, Tier 1 recogniser (server first, then on device) | Milestones | Needs interview |
-| 5 | `05-backend-incidents.md` | FastAPI, Firebase, live incidents wired to app and web | Milestones | Needs interview |
-| 6 | `06-relay.md` | Automated caregiver call with press-1 acknowledgement | Milestones | Needs interview |
-| 7 | `07-tier2.md` | Whisper LoRA experiment and the before/after chart | Milestones | Needs interview |
-| 8 | `08-accessibility-rehearsal.md` | Full accessibility audit, ten rehearsals, demo safety | Milestones | Needs interview |
+| 1 | `01-ui.md` | UI skeleton: Android app, caregiver page, dispatcher console, on mock data | Task by task | Built, waiting for the owner. Still open: 1.17 and 1.21 on a real phone and browser, and R2 |
+| 2 | `02-report-schema.md` | Report schema, slot filler, message templates in three languages | Milestones | Built, D21 to D26. Wording needs native speakers |
+| 3 | `03-native-sms-call.md` | Kotlin module: SMS from the SIM, call, speaker; delivery with retry | Milestones | Built, D32 to D37. The Android module has never run on a phone |
+| 4 | `04-enrolment-tier1.md` | Real recording, quality checks, Tier 1 recogniser (server first, then on device) | Milestones | Built on the phone, D27 to D31. Untested on dysarthric speech and on a phone |
+| 5 | `05-backend-incidents.md` | FastAPI, Firebase, live incidents wired to app and web | Milestones | Built without Firebase, D38. Not hosted |
+| 6 | `06-relay.md` | Automated caregiver call with press-1 acknowledgement | Milestones | Built with a stand-in, D39. Needs an account |
+| 7 | `07-tier2.md` | Whisper LoRA experiment and the before/after chart | Milestones | Needs speech data and a GPU |
+| 8 | `08-accessibility-rehearsal.md` | Full accessibility audit, ten rehearsals, demo safety | Milestones | Needs a phone and people |
 
 ## Repository layout
 
@@ -76,4 +105,25 @@ Awaz/
 
 ## Environment log
 
-Task 1.1 fills this in: installed versions, whether Expo Go or a dev build is used, and anything that had to be worked around.
+Task 1.1, 2026-12-08.
+
+- Mobile: expo 58.1.1, expo-router 58.0.34, react-native 0.88.1, react 19.3.0, TypeScript 6.0.3, ESLint 9.39.5.
+- Web: next 16.5.1, react 19.3.1, tailwindcss 4.3.3, TypeScript 5.9.3, ESLint 10.16.0 (pnpm warns that eslint-config-next's plugins expect 9; lint runs).
+- Shared: vitest 5.1.2, TypeScript 7.0.2.
+- Metro resolves `@awaz/shared` with pnpm's default linker; no `.npmrc` needed. `expo-doctor` passed 20/20.
+- **Expo Go** is in use: it supports SDK 58 and runs on `medium_phone` (API 36). The emulator needed SVM Mode enabled in the BIOS.
+
+## Open items (as of 2026-12-28)
+
+Not fixed, because no task covered them. Take each up with the task or part it names.
+
+- Nothing has run on a physical phone. The listening hill drew at 30 to 40 ms a frame in Expo Go on the emulator; measure on a release build (Part 8, sooner if a phone is available).
+- TalkBack has been checked only through the accessibility tree, never by ear (task 1.5 onwards).
+- Bengali and Hindi strings need a native speaker. Some Hindi lines from the PRD show both genders with a slash.
+- No app icon yet.
+- Portrait is locked; WCAG 1.3.4 advises against it. Decide in Part 8.
+- "Remove animations" is read once at app start. Part 8.
+- Not yet tested: a release build, the `awaz://` link, keyboard and switch access, a visible focus mark, predictive Back, and the new screens on Android and in a browser.
+- Without the yes to health details the message says "Medical: Unknown". Whether it should say nothing instead is the owner's call.
+- Android pauses the app behind a phone call or a dark screen, and sending again waits until it is back. A foreground service would solve it (P1 in the PRD).
+- The app fetches all 25 phrases' comparisons on the phone's one JavaScript thread, in slices. Timed only on a server (`docs/speech.md`).

@@ -1,6 +1,6 @@
 # Part 7 — Tier 2 open-vocabulary experiment
 
-**Status:** needs an interview before it is detailed. Milestones only.
+**Status:** not started. It needs recordings of dysarthric speech and a GPU, and the first question is whether the recogniser of Part 4 is good enough on such speech.
 
 **Goal:** a reproducible experiment showing how much per-speaker fine-tuning reduces word error rate on dysarthric speech, with a chart of our own numbers.
 
