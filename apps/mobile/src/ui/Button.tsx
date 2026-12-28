@@ -4,6 +4,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
 import { Pictogram } from './Pictogram';
+import { useLargeText } from './Screen';
 import { Text, type Tone } from './Text';
 import { Touchable } from './Touchable';
 
@@ -32,6 +33,8 @@ export function Button(props: Props) {
   const { label, onPress, variant = 'action', size = 'standard', icon, picture, hint, disabled, grow, hug, backdrop } = props;
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
+  // In half a row, large words need all the room there is.
+  const tight = useLargeText() && grow;
   const slab = size === 'slab';
   const emergency = size === 'emergency';
   const primary = variant === 'sos' || variant === 'action';
@@ -53,7 +56,7 @@ export function Button(props: Props) {
       label={props.accessibilityLabel ?? (hint ? `${label}, ${hint}` : label)}
       onPress={onPress}
       disabled={disabled}
-      grow={grow}
+      grow={grow && slab ? 'down' : grow}
       hug={hug}
       radius={slab ? radius.sheet : radius.control}
       edge={edgeColor ? { depth: slab ? edge.slab : edge.key, color: edgeColor } : undefined}
@@ -62,7 +65,7 @@ export function Button(props: Props) {
         // The slab takes the lower part of the screen, wherever the thumb is.
         minHeight: slab ? Math.max(sizes.actionEmergency, height * (height < 720 ? 0.32 : 0.4)) : emergency ? sizes.actionEmergency : sizes.action,
         paddingVertical: space[12],
-        paddingHorizontal: hug ? space[16] : space[12],
+        paddingHorizontal: hug ? space[16] : tight ? space[8] : space[12],
       }}
       pressedSurface={variant === 'sos' ? { backgroundColor: colors.sosPressed } : undefined}
       ripple={variant === 'sos' ? colors.sosPressed : variant === 'action' ? `${colors.onAction}33` : colors.hairline}
@@ -81,7 +84,7 @@ export function Button(props: Props) {
         </>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: picture ? space[16] : space[8] }}>
-          {picture && hasPicture(picture) ? <Pictogram name={picture} size={56} /> : icon && <Icon name={icon} tone={tone} />}
+          {picture && hasPicture(picture) ? <Pictogram name={picture} size={56} /> : icon && !tight && <Icon name={icon} tone={tone} />}
           <Text role={emergency ? 'title' : 'bodyLarge'} weight={primary || emergency ? 700 : 600} tone={tone} align="center">
             {label}
           </Text>

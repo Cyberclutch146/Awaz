@@ -90,6 +90,7 @@ Mobile scale (sp, so it follows the system font size):
 | `body` | 16 / 24 | Supporting text |
 | `caption` | 14 / 20 | Meta. Nothing in the app is smaller than this |
 
+- Text follows the phone's setting up to double. A role stops growing at 48 sp, so that no word breaks in the middle on a small phone; the word SOS stays at 72 (D74).
 - Bengali and Devanagari multiply line height by 1.25 and are tested for clipped marks at font scale 2.0.
 - Web uses the same roles. The dispatcher console may add a 12 / 16 mono role for dense meta; nothing else goes below 14.
 

@@ -2,6 +2,7 @@ import { onlyPretended, progress, reachedSomeone, space } from '@awaz/shared';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { API_URL, HAND_SMS } from '../../lib/config';
 import { useApp } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Banner, Button, Group, Icon, Row, Screen, Sheet, StatusRow, Text, TopBar, type IconName, type Tone } from '../../ui';
@@ -68,13 +69,18 @@ function LocationRow() {
 
 export function Sending() {
   const { t } = useLocale();
-  const { machine, dispatch, practice, tryAgain, helpers } = useApp();
+  const { machine, dispatch, practice, tryAgain, helpers, live, unsent } = useApp();
   const [mistake, setMistake] = useState(false);
-  const [yourself, setYourself] = useState(false);
+  // Where the store allows no SMS permission, the person's own messages open at once. Not for a report found again
+  // after a restart, nor for one that went by itself: then nobody may be there to press send.
+  const [byHand] = useState(() => HAND_SMS && live && machine.report!.user_confirmed && Date.now() - Date.parse(machine.report!.created_at) < 60_000 && unsent().length > 0);
+  const [yourself, setYourself] = useState(byHand);
 
   const delivered = reachedSomeone(machine.channels);
   const pretended = !practice && onlyPretended(machine.channels);
-  const page = machine.channels.find((c) => c.channel === 'incidentPage')?.status;
+  const row = machine.channels.find((c) => c.channel === 'incidentPage');
+  const page = row?.status;
+  const noPage = !!API_URL && live && (!row || (page === 'failed' && row.refused));
   const stuck = machine.state === 'retrying';
   const far = progress(machine.channels, helpers.some((h) => !h.pretend));
   const news = far === 'answered' ? 'answered' : far === 'arrived' ? 'arrived' : 'requested';
@@ -92,7 +98,8 @@ export function Sending() {
       top={
         <FlowTop>
           <TopBar />
-          {!practice && (page === 'failed' || page === 'retrying') && <Banner icon="wifi-off" label={t('sending.offline')} />}
+          {noPage && <Banner icon="information-outline" label={t('sending.noPage')} />}
+          {!practice && !noPage && (page === 'failed' || page === 'retrying') && <Banner icon="wifi-off" label={t('sending.offline')} />}
         </FlowTop>
       }
       footer={
@@ -123,7 +130,7 @@ export function Sending() {
         <Button label={t('sending.mistakeNo')} onPress={() => setMistake(false)} />
         <Button variant="neutral" label={t('sending.mistakeYes')} onPress={() => dispatch({ type: 'FALSE_ALARM' })} />
       </Sheet>
-      <SendYourself visible={yourself} onClose={() => setYourself(false)} />
+      <SendYourself visible={yourself} atOnce={byHand} onClose={() => setYourself(false)} />
     </Screen>
   );
 }

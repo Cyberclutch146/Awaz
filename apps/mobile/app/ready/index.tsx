@@ -60,5 +60,5 @@ export default function Ready() {
 
 const icons = {
   sim: 'sim-outline', mic: 'microphone-outline', location: 'map-marker-outline', sms: 'message-text-outline', phone: 'phone-outline',
-  contacts: 'account-multiple-outline', voice: 'account-voice', battery: 'battery-outline', phrases: 'waveform',
+  contacts: 'account-multiple-outline', voice: 'account-voice', battery: 'battery-outline', phrases: 'waveform', page: 'web',
 } as const;

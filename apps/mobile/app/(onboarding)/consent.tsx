@@ -1,6 +1,7 @@
 import { useApp } from '../../src/state/AppState';
 import { Step } from '../../src/screens/setup/Step';
 import { useLocale } from '../../src/theme/LocaleProvider';
+import { HAND_SMS } from '../../src/lib/config';
 import { Group, RowButton, Text, type IconName } from '../../src/ui';
 
 const items: { key: 'location' | 'sending' | 'voice' | 'health'; icon: IconName; needed: boolean }[] = [
@@ -23,7 +24,7 @@ export default function Consent() {
             key={key}
             icon={icon}
             label={t(`consent.${key}`)}
-            detail={t(`consent.${key}Body`)}
+            detail={t(key === 'sending' && HAND_SMS ? 'consent.sendingBodyHand' : `consent.${key}Body`)}
             on={consent[key]}
             onWord={t(consent[key] ? 'consent.allowed' : 'consent.notAllowed')}
             onPress={() => setConsent({ ...consent, [key]: !consent[key] })}

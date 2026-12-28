@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSpeech } from '../../src/screens/sos/useSpeech';
-import { REAL_112 } from '../../src/lib/config';
+import { API_URL, HAND_SMS, REAL_112 } from '../../src/lib/config';
 import { useApp, useNumberName } from '../../src/state/AppState';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { Button, Choice, Group, Row, RowButton, Screen, Sheet, StatusRow, Text, TopBar } from '../../src/ui';
@@ -36,7 +36,7 @@ function Stepper() {
 export default function Settings() {
   const router = useRouter();
   const { t, locale, setLocale } = useLocale();
-  const { settings, setSettings, dispatch, person, contacts, history, deleteEverything, live, consent, own } = useApp();
+  const { settings, setSettings, dispatch, person, contacts, history, deleteEverything, live, consent, own, code, codeWorks } = useApp();
   const { speak } = useSpeech();
   const number = useNumberName();
   const [sheet, setSheet] = useState<'language' | 'rate' | 'ask' | 'pause' | 'delete' | null>(null);
@@ -85,7 +85,7 @@ export default function Settings() {
         <RowButton
           icon="timer-outline"
           label={t('settings.timer')}
-          detail={t('settings.timerBody')}
+          detail={t(HAND_SMS ? 'settings.timerBodyHand' : 'settings.timerBody')}
           on={settings.timer}
           onWord={word(settings.timer)}
           onPress={() => {
@@ -94,6 +94,14 @@ export default function Settings() {
           }}
         />
         {settings.timer && <Stepper />}
+        {!!API_URL && (
+          <RowButton
+            icon="web"
+            label={t('code.title')}
+            detail={t(codeWorks === 'yes' ? (code ? 'code.works' : 'code.notNeeded') : !code ? 'code.none' : codeWorks === 'no' ? 'ready.pageBad' : 'ready.unknown')}
+            onPress={() => router.push('/settings/code')}
+          />
+        )}
       </Group>
 
       <Group title={t('settings.language')}>

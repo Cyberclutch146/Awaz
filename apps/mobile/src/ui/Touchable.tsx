@@ -23,8 +23,8 @@ type Props = {
   ripple?: string;
   /** A key: stands `depth` above the page on a solid edge, and sinks onto it when pressed. */
   edge?: { depth: number; color: string };
-  /** Placement in the parent. */
-  grow?: boolean;
+  /** Placement in the parent. `down`: takes the height that is left, and never less than its own words need. */
+  grow?: boolean | 'down';
   hug?: boolean;
 };
 
@@ -50,7 +50,7 @@ export function Touchable(props: Props) {
     <View
       style={{
         flexGrow: grow ? 1 : 0,
-        flexBasis: grow ? 0 : 'auto',
+        flexBasis: grow === true ? 0 : 'auto',
         // In a column a growing control must still never be squeezed under its own height.
         minHeight: grow && typeof surface.minHeight === 'number' ? surface.minHeight + depth : undefined,
         alignSelf: hug ? 'flex-start' : 'stretch',

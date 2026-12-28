@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeReport } from '../fixtures/incidents';
 import { statusKey } from '../machine';
-import type { ChannelAttempt, Incident } from '../types';
+import type { ChannelAttempt, Incident, Report } from '../types';
 import { ApiError, createApi, follow, type Api, type PhoneEvent, type RelayCall } from './api';
 import { fullNumber, mayContact } from './numbers';
 import { emergencyNumber, regionIds, regions } from './regions';
@@ -21,19 +21,26 @@ const packet = (more: Partial<Packet> = {}): Packet => ({
 });
 
 type Sent = { to: string; text: string };
-function setup({ sms, online = true, relay = false }: { sms?: (to: string, tries: number) => 'sent' | 'pretend' | Error; online?: boolean; relay?: boolean } = {}) {
+function setup({ sms, online = true, relay = false, needs, code = '' }: { sms?: (to: string, tries: number) => 'sent' | 'pretend' | Error; online?: boolean; relay?: boolean; needs?: string; code?: string } = {}) {
   const sent: Sent[] = [];
   const tries: Record<string, number> = {};
   const events: PhoneEvent[] = [];
   const rows: Record<string, ChannelAttempt> = {};
   const heard: string[] = [];
   const rung: string[][] = [];
+  const asked: unknown[] = [];
   const server = { online, created: 0, page: { status: 'active', messages: [], timeline: [], channels: [], version: 1 } as unknown as Incident & { version: number } };
   const net = () => {
     if (!server.online) throw new ApiError('offline');
   };
   const api = {
-    create: async () => { net(); server.created++; return { version: 1, relay }; },
+    create: async (_: string, __: string, ___: Report, ____: RelayCall[], with_: { code?: string; test?: boolean }) => {
+      net();
+      asked.push(with_);
+      if (needs !== undefined && with_.code !== needs) throw new ApiError('refused');
+      server.created++;
+      return { version: 1, relay };
+    },
     events: async (_: string, __: string, list: PhoneEvent[]) => { net(); events.push(...list); return { version: 1, status: 'active' }; },
     read: async (_: string, after: number) => {
       net();
@@ -53,6 +60,8 @@ function setup({ sms, online = true, relay = false }: { sms?: (to: string, tries
       return result;
     },
     ref: () => `ref${n++}`,
+    code: () => code,
+    test: true,
     save: (p) => (saved = structuredClone(p)),
   });
   const ears = {
@@ -64,7 +73,7 @@ function setup({ sms, online = true, relay = false }: { sms?: (to: string, tries
     onAllTold: () => heard.push('all told'),
     onRing: (calls: RelayCall[]) => rung.push(calls.map((c) => c.name)),
   };
-  return { office, ears, sent, tries, events, rows, heard, rung, server, saved: () => saved };
+  return { office, ears, sent, tries, events, rows, heard, rung, asked, server, saved: () => saved };
 }
 const noSignal = new Error('no signal');
 const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -86,6 +95,26 @@ describe('office', () => {
     );
     await later(60_000);
     expect(s.sent).toHaveLength(3);
+  });
+
+  it('without a code that works still writes to everyone and rings them, and says why there is no page', async () => {
+    const s = setup({ needs: 'GOOD', code: 'BAD', relay: true });
+    s.office.send(packet({ calls: [{ token: 't', name: 'Mitali', phone: '+919800000001', language: 'en', script: 's' }] }), s.ears);
+    await later(60_000);
+    expect(s.sent).toHaveLength(3);
+    expect(s.rung).toEqual([['Mitali']]);
+    expect(s.rows.sms112.status).toBe('delivered');
+    expect(statusKey(s.rows.incidentPage)).toBe('status.noCode');
+    // Asking again would not help.
+    expect(s.asked).toHaveLength(1);
+  });
+
+  it('sends its code, and that it is only a test', async () => {
+    const s = setup({ needs: 'GOOD', code: 'GOOD' });
+    s.office.send(packet(), s.ears);
+    await later(50);
+    expect(s.asked).toEqual([{ code: 'GOOD', test: true }]);
+    expect(s.rows.incidentPage).toEqual({ channel: 'incidentPage', status: 'delivered' });
   });
 
   it('starts every row as queued', () => {

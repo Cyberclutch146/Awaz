@@ -13,6 +13,11 @@ export const clock = (iso: string) => stamp(Date.parse(iso)).slice(11, 16);
 /** Set when the site is built. Without it every page is the demo. */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
 
+/** Built on purpose for real use, and joined to a real server. Every other site calls the number simulated (D68). */
+const REAL = process.env.NEXT_PUBLIC_BUILD === "production" && API_URL !== "";
+/** Whether this page may speak of 112 itself. */
+export const isReal = (incident?: Incident) => REAL && !incident?.test;
+
 export type Store = {
   /** Made-up incidents, or real ones from the server. */
   demo: boolean;

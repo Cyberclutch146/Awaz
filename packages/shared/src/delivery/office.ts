@@ -48,6 +48,10 @@ export type Tools = {
   /** Resolves once the message has left the phone. "pretend" when this build sends nothing. */
   sms: (to: string, text: string, incident: string) => Promise<'sent' | 'pretend'>;
   ref: () => string;
+  /** What the operator gave this phone, as it is when a page is made. */
+  code?: () => string;
+  /** This is not a release, and what it reports is no emergency. */
+  test?: boolean;
   save: (packets: Packet[]) => void;
 };
 export type Helper = { name: string | null; pretend?: boolean };
@@ -91,6 +95,8 @@ export function createOffice(tools: Tools) {
     private tried = new Set<Reader>();
     /** There is no page yet and it has failed once, or there is one and its server calls nobody. */
     private noRelay = false;
+    /** The server did not take this phone's code. */
+    private refused = false;
     /** The contacts the server wrote to, because this phone could not. */
     private byServer: ChannelAttempt | null = null;
 
@@ -103,7 +109,7 @@ export function createOffice(tools: Tools) {
       if (p.page === 'waiting' && tools.api) this.keep('page', () => this.makePage(tools.api!), (status, retryInSeconds) => {
         if (status === 'failed') p.page = 'cannot';
         if (status === 'failed' || status === 'retrying') this.noRelay = true;
-        this.tell({ channel: 'incidentPage', status, ...(retryInSeconds && { retryInSeconds }) });
+        this.tell({ channel: 'incidentPage', status, ...(retryInSeconds && { retryInSeconds }), ...(this.refused && status === 'failed' && { refused: true }) });
         this.ring();
       });
       this.flush();
@@ -334,7 +340,14 @@ export function createOffice(tools: Tools) {
 
     private async makePage(api: Api) {
       const { p } = this;
-      const { relay } = await api.create(p.id, p.key, p.report, p.calls).then((a) => a ?? { relay: false });
+      this.refused = false;
+      const { relay } = await api.create(p.id, p.key, p.report, p.calls, { code: tools.code?.(), test: tools.test }).then(
+        (a) => a ?? { relay: false },
+        (error: unknown) => {
+          this.refused = error instanceof ApiError && error.trouble === 'refused';
+          throw error;
+        },
+      );
       p.page = 'made';
       this.online = true;
       this.noRelay = !relay;

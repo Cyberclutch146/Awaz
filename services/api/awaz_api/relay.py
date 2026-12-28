@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import logging
+import re
 import time
 from contextlib import suppress
 from datetime import timedelta
@@ -46,12 +47,15 @@ EMERGENCY = {"100", "101", "102", "103", "104", "108", "112", "911", "999", "109
 LONG_EMERGENCY = ("7233000100", "7570000100")
 
 
-def callable_number(phone: str, allowed: tuple[str, ...]) -> bool:
+def callable_number(phone: str, allowed: tuple[str, ...], anyone: bool = False) -> bool:
+    """`anyone` lets Indian mobile numbers through that are not on the list, and nothing else."""
     digits = "".join(c for c in phone if c.isdigit())
     if digits.endswith(LONG_EMERGENCY):
         return False
     if len(digits) < 8 or digits in EMERGENCY or any(digits.endswith(e) and len(digits) <= 5 for e in EMERGENCY):
         return False
+    if anyone and re.fullmatch(r"\+91[6-9]\d{9}", phone):
+        return True
     return any(digits == "".join(c for c in a if c.isdigit()) for a in allowed)
 
 
@@ -176,7 +180,15 @@ class Relay:
         task.add_done_callback(lambda _: self.tasks.pop(incident, None))
 
     def _allowed(self, call: dict) -> bool:
-        return self.settings.relay == "simulated" or callable_number(call["phone"], self.settings.relay_numbers)
+        s = self.settings
+        if s.relay == "simulated":
+            return True
+        try:
+            # A test build may hold anybody's number, so it reaches only those who agreed.
+            anyone = s.relay_anyone and not self.store.get(call["incident"]).get("test")
+        except (Missing, Expired):
+            return False
+        return callable_number(call["phone"], s.relay_numbers, anyone)
 
     def _within_limits(self, kind: str, call: dict) -> bool:
         s = self.settings

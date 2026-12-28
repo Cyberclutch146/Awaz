@@ -4,10 +4,10 @@ import { mdiAlertCircle, mdiCheckCircle, mdiCloseCircle, mdiInformationOutline, 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LangSwitch, useLang } from "../state/Lang";
 import { LiveQueueStore, signIn } from "../state/LiveStore";
-import { API_URL, clock, useStore } from "../state/Store";
+import { API_URL, clock, isReal, useStore } from "../state/Store";
 import { Button, Field, HillStill, Icon, Mono, Pictogram } from "./index";
 import { IncidentMap } from "./IncidentMap";
-import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, PhoneQuiet, Timeline } from "./Report";
+import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, PhoneQuiet, Timeline, useWhat } from "./Report";
 
 const picture: Record<Report["emergency"]["category"], PictureId> = {
   medical: "chest_pain", fire: "fire", crime: "police", accident: "accident", other: "help", unknown: "help",
@@ -123,14 +123,17 @@ function Deal({ incident }: { incident: Incident }) {
 function Console() {
   const { t } = useLang();
   const { incidents, demo, trouble, signOut } = useStore();
-  const queue = [...incidents].sort((a, b) => Date.parse(b.report.created_at) - Date.parse(a.report.created_at));
+  const what = useWhat();
+  // On the real site a test must be told from an emergency at a glance, and never stand above one.
+  const isTest = (i: Incident) => !demo && isReal() && !isReal(i);
+  const queue = [...incidents].sort((a, b) => Number(isTest(a)) - Number(isTest(b)) || Date.parse(b.report.created_at) - Date.parse(a.report.created_at));
   const [picked, setSelected] = useState<string>();
   // A new incident never takes the screen away from the one being read.
   const [first, setFirst] = useState(queue[0]?.id);
   if (!first && queue[0]) setFirst(queue[0].id);
   const current = queue.find((i) => i.id === (picked ?? first)) ?? queue[0];
   const selected = current?.id;
-  const active = queue.filter((i) => i.status !== "closed" && i.status !== "falseAlarm").length;
+  const active = queue.filter((i) => !isTest(i) && i.status !== "closed" && i.status !== "falseAlarm").length;
   useEffect(() => {
     document.title = active ? `(${active}) Awaz` : "Awaz";
     return () => {
@@ -157,7 +160,7 @@ function Console() {
           <p role="status" className="rounded-control bg-lamp px-3 py-1 font-bold text-on-lamp">{t("dispatch.count", { count: active })}</p>
           <p className="flex flex-1 items-center gap-2 text-caption font-semibold text-secondary">
             <Icon path={trouble ? mdiWifiOff : mdiInformationOutline} size={18} />
-            {trouble ? t("web.offline") : demo ? t("web.demo") : t("web.testNumber", { number: t("home.simulatedNumber") })}
+            {trouble ? t("web.offline") : what()}
           </p>
           <LangSwitch />
           {signOut && (
@@ -194,7 +197,7 @@ function Console() {
                     <Mono className="text-caption text-secondary">{clock(i.report.created_at)}</Mono>
                   </span>
                   <span className="flex justify-between gap-2 text-caption">
-                    <span>{i.report.person.name}</span>
+                    <span>{isTest(i) ? t("dispatch.test") : i.report.person.name}</span>
                     <span className={`flex items-center gap-1 font-semibold whitespace-nowrap ${look[i.status].tone}`}>
                       <Icon path={look[i.status].icon} size={16} />
                       {i.takenBy && i.status === "active" ? t("dispatch.takenBy", { name: i.takenBy }) : t(`web.${i.status}`)}
@@ -219,6 +222,7 @@ function Console() {
 }
 
 function ReportPanel({ incident }: { incident: Incident }) {
+  const { demo } = useStore();
   const { t, locale } = useLang();
   const [marked, setMarked] = useState<PhraseId | null>(null);
   const { report } = incident;
@@ -242,6 +246,12 @@ function ReportPanel({ incident }: { incident: Incident }) {
 
   return (
     <main className="flex flex-col gap-5 overflow-y-auto border-x-2 border-hairline p-5">
+      {!demo && isReal() && !isReal(incident) && (
+        <p role="status" className="flex items-center gap-3 rounded-card bg-lamp p-4 font-bold text-on-lamp">
+          <Icon path={mdiInformationOutline} className="shrink-0" />
+          {t("web.testReport")}
+        </p>
+      )}
       <PhoneQuiet incident={incident} />
       <MessageSign lines={lines} ids={ids} marked={marked} />
       <HeardStrip incident={incident} marked={marked} onMark={setMarked} />

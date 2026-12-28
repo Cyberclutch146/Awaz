@@ -71,6 +71,15 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D63 | **Being in a call, or coming back to the app, counts as a sign of life,** so nobody on the phone with 112 is reported as not responding. | 2026-12-28 |
 | D64 | **No SQLCipher on the phone.** Android already encrypts the storage and backups are off. A lost key would make Awaz forget the contacts, which is worse in an emergency. | 2026-12-28 |
 | D65 | The owner asked for this work to be pushed. It went to `claude/adoring-ramanujan-j40yjj` only, after every commit was searched for keys, numbers and personal details. "Never push" stands for anything they have not asked for. GitHub runs the checks on every push and deploys nothing. | 2026-12-28 |
+| D66 | On "Close all the open issues" the owner left the choices below to Claude, so D67 to D73 are sensible defaults and can be changed. Nothing that needs a phone, a person, a lawyer, money or an account counts as closed. | 2026-12-28 |
+| D67 | **A live page needs a code from the operator,** so that strangers cannot file false reports. A code has a name, can end on a day, makes at most 10 reports a day unless told otherwise, and can be withdrawn at once. Production always asks for one. **Without a working code the SMS and the calls still go from the phone,** the SMS then carries no link, and the app says so. | 2026-12-28 |
+| D68 | **Every report says whether it comes from a test build.** The web pages say 112 only when they were built for production and the report is not a test. A test report never lets the server ring anyone who is not on the list. | 2026-12-28 |
+| D69 | **A second kind of build without the SMS permission** (`EXPO_PUBLIC_SMS=hand`), in case Google refuses it. The messages app opens with the text filled in, one person after another, and the person presses send. Calls still go by themselves. | 2026-12-28 |
+| D70 | **The map service is a setting of the web build,** and the page's security rule follows it. | 2026-12-28 |
+| D71 | **The server may ring every contact only if the operator says so** (`AWAZ_RELAY_ANYONE=yes`), only in production, and then only Indian mobile numbers. The caps and the block on emergency numbers stay. | 2026-12-28 |
+| D72 | **A release is signed only with a key given by the environment.** Without one it comes out unsigned, never signed with the public test key. No key is in the repository. | 2026-12-28 |
+| D73 | **The app icon is a draft** in the picture's own shapes: the hill, the lit window, the disc. Drawn by `scripts/draw-icon.py`. | 2026-12-28 |
+| D74 | **Large headings stop growing at 48 sp.** Everything else follows the phone's text size up to double. At double size on a small phone "Listening" and "emergency" broke in the middle of the word. | 2026-12-28 |
 
 Add a row here whenever an interview settles something new.
 ## PRD corrections (D8)

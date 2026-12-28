@@ -27,6 +27,8 @@ export type ChannelAttempt = {
   server?: boolean;
   /** The phone rang them, and nobody is known to have answered. */
   rang?: boolean;
+  /** The server did not take this phone's code. */
+  refused?: boolean;
   /** Who it is about, when that is not simply the first contact. */
   name?: string;
 };
@@ -54,6 +56,8 @@ export type Incident = {
   timeline: TimelineEvent[];
   /** Set while the phone in need is out of touch: when it was last heard. */
   phoneQuietSince?: string;
+  /** Made by a test build: nobody is in danger. */
+  test?: boolean;
   /** The dispatcher who has it. */
   takenBy?: string;
 };

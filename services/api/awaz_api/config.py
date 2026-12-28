@@ -28,6 +28,10 @@ class Settings:
     relay: str = "off"
     # Only these numbers are ever called. Everyone else is skipped, whatever the phone asks.
     relay_numbers: tuple[str, ...] = ()
+    # On purpose only: every contact with an Indian mobile number may be called and written to. The limits stay.
+    relay_anyone: bool = False
+    # Whether making a report takes a code from the operator. In production it always does.
+    codes: bool = False
     public_url: str = ""
     # How often one number may be called, and texted, in an hour, and all of them together in a day.
     per_number: int = 6
@@ -43,6 +47,10 @@ class Settings:
     keep_closed_hours: float = 24
     keep_open_hours: float = 72
 
+    @property
+    def needs_code(self) -> bool:
+        return self.codes or self.production
+
     def problems(self) -> list[str]:
         """What stands in the way of starting. Empty when all is well."""
         found = []
@@ -52,6 +60,8 @@ class Settings:
             self.twilio_sid and self.twilio_token and self.twilio_from and self.public_url
         ):
             found.append("Twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM and AWAZ_PUBLIC_URL")
+        if self.relay_anyone and not self.production:
+            found.append("AWAZ_RELAY_ANYONE is only for AWAZ_MODE=production")
         if self.production:
             if not self.data_key:
                 found.append("AWAZ_DATA_KEY is missing")
@@ -81,6 +91,8 @@ class Settings:
             web_origins=_list("AWAZ_WEB_ORIGINS") or ("http://localhost:3000",),
             relay=e("AWAZ_RELAY", "off"),
             relay_numbers=_list("AWAZ_RELAY_NUMBERS"),
+            relay_anyone=e("AWAZ_RELAY_ANYONE", "") == "yes",
+            codes=e("AWAZ_CODES", "") == "yes",
             public_url=e("AWAZ_PUBLIC_URL", "").rstrip("/"),
             twilio_sid=e("TWILIO_ACCOUNT_SID", ""),
             twilio_token=e("TWILIO_AUTH_TOKEN", ""),

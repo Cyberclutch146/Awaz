@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import secrets
 import sqlite3
 import threading
 from collections import Counter
@@ -14,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from . import incident as inc
 from .seal import Seal
 
-VERSION = 2
+VERSION = 3
 # How long "expired" can be told from "never existed".
 KEEP_EMPTY = timedelta(days=30)
 KEEP_RECORD = timedelta(days=90)
@@ -48,6 +49,7 @@ CREATE TABLE used (at TEXT NOT NULL, kind TEXT NOT NULL, number TEXT NOT NULL);
 CREATE TABLE dispatcher (name TEXT PRIMARY KEY, password TEXT NOT NULL);
 CREATE TABLE session (token TEXT PRIMARY KEY, dispatcher TEXT NOT NULL, until TEXT NOT NULL);
 CREATE TABLE record (at TEXT NOT NULL, who TEXT NOT NULL, did TEXT NOT NULL, incident TEXT);
+CREATE TABLE code (name TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, until TEXT, per_day INTEGER NOT NULL);
 CREATE TABLE meta (name TEXT PRIMARY KEY, value);
 """
 
@@ -60,12 +62,32 @@ def digest(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
+# Without I, L, O and U, which are taken for 1, 1, 0 and V.
+LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def new_code() -> str:
+    """60 random bits, short enough to be read out on the telephone."""
+    text = "".join(secrets.choice(LETTERS) for _ in range(12))
+    return "-".join(text[i : i + 4] for i in (0, 4, 8))
+
+
+def tidy_code(typed: str) -> str:
+    """However it was typed: small letters, spaces, the letter O for a zero."""
+    letters = "".join(c for c in typed.upper() if c.isalnum())
+    return letters.translate(str.maketrans("OIL", "011"))
+
+
 class Missing(Exception):
     pass
 
 
 class Expired(Exception):
     pass
+
+
+class Refused(Exception):
+    """No code, or not one that works."""
 
 
 class Store:
@@ -78,7 +100,8 @@ class Store:
         self.keep_closed = keep_closed
         self.keep_open = keep_open
         self.clock: Callable[[], str] = now
-        self._bells: set[asyncio.Event] = set()
+        # Under the name of an incident for those who wait for that one, under "" for those who wait for anything.
+        self._bells: dict[str, set[asyncio.Event]] = {}
         self._prepare()
         # While the server was off no phone could reach it, so none is called quiet for that.
         self.began = self.clock()
@@ -91,6 +114,11 @@ class Store:
             row = self.db.execute("SELECT value FROM meta WHERE name = 'check'").fetchone()
             self.seal.open(row["value"], "check")
             return
+        if version == 2:
+            with self._writing():
+                self.db.execute(next(t for t in TABLES.split(";") if "TABLE code " in t))
+                self.db.execute(f"PRAGMA user_version = {VERSION}")
+            return self._prepare()
         with self._writing():
             first = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'incident'").fetchone()
             old, calls, seen = [], [], []
@@ -126,14 +154,16 @@ class Store:
 
     # --- the bell -------------------------------------------------------------------------------------------------
 
-    def _ring(self) -> None:
-        for bell in list(self._bells):
-            bell.set()
+    def _ring(self, *names: str) -> None:
+        for name in ("", *names):
+            for bell in self._bells.get(name, ()):
+                bell.set()
 
-    async def wait_until(self, ready: Callable[[], bool], seconds: float) -> bool:
+    async def wait_until(self, ready: Callable[[], bool], seconds: float, incident: str | None = None) -> bool:
         """True as soon as `ready`, False when the time is up. Costs nothing while nobody writes."""
         bell = asyncio.Event()
-        self._bells.add(bell)
+        name = self.seal.name(incident) if incident else ""
+        self._bells.setdefault(name, set()).add(bell)
         try:
             async with asyncio.timeout(seconds):
                 while not ready():
@@ -143,7 +173,9 @@ class Store:
         except TimeoutError:
             return False
         finally:
-            self._bells.discard(bell)
+            self._bells[name].discard(bell)
+            if not self._bells[name]:
+                del self._bells[name]
 
     @contextmanager
     def _writing(self) -> Iterator[None]:
@@ -162,8 +194,13 @@ class Store:
 
     # --- incidents ------------------------------------------------------------------------------------------------
 
-    def create(self, id: str, key: str, report: dict, calls: list[dict]) -> bool:
-        """False when the phone is only trying again. Raises PermissionError when the id is someone else's."""
+    def create(
+        self, id: str, key: str, report: dict, calls: list[dict], test: bool = False, code: str | None = None
+    ) -> bool:
+        """False when the phone is only trying again. Raises PermissionError when the id is someone else's.
+
+        With `code` given, even an empty one, a new report counts against it. A repeat does not, and needs none.
+        """
         name = self.seal.name(id)
         with self.lock:
             row = self.db.execute("SELECT owner FROM incident WHERE id = ?", (name,)).fetchone()
@@ -181,7 +218,11 @@ class Store:
                 "messages": [],
                 "timeline": [{"at": report["created_at"], "kind": "created"}],
             }
+            if test:
+                body["test"] = True
             with self._writing():
+                if code is not None:
+                    self._use_code(code)
                 self.db.execute(
                     "INSERT INTO incident VALUES (?, ?, 1, ?, ?, NULL, ?, ?)",
                     (name, digest(key), at, at, at, self.seal.close(body, name)),
@@ -272,7 +313,7 @@ class Store:
                     )
                     self._count()
         if changed:
-            self._ring()
+            self._ring(name)
         else:
             body["version"] = row["version"]
         return body
@@ -293,7 +334,7 @@ class Store:
                 self._count()
         # The log beside the database still holds what was just deleted, until it is emptied.
         self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        self._ring()
+        self._ring(*names)
 
     def purge(self) -> int:
         """Forgets whatever has had its time."""
@@ -435,6 +476,52 @@ class Store:
                 return False
             self.db.execute("INSERT INTO used VALUES (?, ?, ?)", (self.clock(), kind, number))
         return True
+
+    # --- codes for making reports ---------------------------------------------------------------------------------
+
+    def add_code(self, name: str, code: str, until: str | None, per_day: int) -> None:
+        """Under a name that exists it takes the place of the old one, which stops working."""
+        with self._writing():
+            self.db.execute("INSERT OR REPLACE INTO code VALUES (?, ?, ?, ?)", (name, self._code(code), until, per_day))
+
+    def remove_code(self, name: str) -> bool:
+        with self._writing():
+            return self.db.execute("DELETE FROM code WHERE name = ?", (name,)).rowcount > 0
+
+    def codes(self) -> list[dict]:
+        day = self._ago(hours=24)
+        rows = self.db.execute(
+            "SELECT name, until, per_day, (SELECT COUNT(*) FROM used "
+            "WHERE kind = 'report' AND number = code AND at > ?) AS today FROM code ORDER BY name",
+            (day,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def _code(self, code: str) -> str:
+        return self.seal.name(f"code {tidy_code(code)}")
+
+    def _ago(self, **time: float) -> str:
+        return (datetime.fromisoformat(self.clock()) - timedelta(**time)).isoformat(timespec="milliseconds")
+
+    def code_works(self, code: str) -> bool:
+        return self._find_code(code) is not None
+
+    def _find_code(self, code: str) -> sqlite3.Row | None:
+        return self.db.execute(
+            "SELECT * FROM code WHERE code = ? AND (until IS NULL OR until > ?)", (self._code(code), self.clock())
+        ).fetchone()
+
+    def _use_code(self, code: str) -> None:
+        row = self._find_code(code)
+        if not row:
+            raise Refused
+        used = self.db.execute(
+            "SELECT COUNT(*) FROM used WHERE kind = 'report' AND number = ? AND at > ?",
+            (row["code"], self._ago(hours=24)),
+        ).fetchone()[0]
+        if used >= row["per_day"]:
+            raise Refused
+        self.db.execute("INSERT INTO used VALUES (?, 'report', ?)", (self.clock(), row["code"]))
 
     # --- dispatchers ----------------------------------------------------------------------------------------------
 

@@ -27,6 +27,13 @@ jobs:
         run: pnpm --filter @awaz/shared test:live
       - run: pnpm --filter web build
         env: { NEXT_PUBLIC_API_URL: https://api.example.org }
+      - name: The same for real use, with another map service
+        run: pnpm --filter web build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.org
+          NEXT_PUBLIC_BUILD: production
+          NEXT_PUBLIC_MAP_TILES: https://maps.example.org/{z}/{x}/{y}.png
+          NEXT_PUBLIC_MAP_CREDIT: Example maps
 
   server:
     runs-on: ubuntu-latest
@@ -38,18 +45,20 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
+      - name: Many pages open at once
+        run: uv run python tools/load.py --incidents 100 --minutes 0.5
 
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -f deploy/api.Dockerfile .
-      - run: docker build -f deploy/web.Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://api.example.org .
+      - name: Build both, start them behind Caddy and try them from outside
+        run: sh deploy/try.sh
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -63,3 +72,21 @@ jobs:
       - name: Our own module, and a whole test build of the app
         run: ./gradlew :awaz-native:testDebugUnitTest :app:assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: apps/mobile/android
+      - name: A release without the SMS permission, first with no key and then with one made up here
+        working-directory: apps/mobile
+        env: { EXPO_PUBLIC_SMS: hand, AWAZ_VERSION_CODE: 7 }
+        run: |
+          npx expo prebuild --platform android --no-install
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          out=android/app/build/outputs/apk/release
+          (cd android && ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=x86_64)
+          test -f $out/app-release-unsigned.apk
+          if "$tools/apksigner" verify $out/app-release-unsigned.apk; then exit 1; fi
+          export AWAZ_KEYSTORE=$RUNNER_TEMP/made-up.jks AWAZ_KEYSTORE_PASSWORD=only-for-this-check AWAZ_KEY_ALIAS=awaz
+          keytool -genkeypair -keystore "$AWAZ_KEYSTORE" -storepass "$AWAZ_KEYSTORE_PASSWORD" -alias awaz -keyalg RSA -dname CN=made-up
+          (cd android && ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=x86_64)
+          "$tools/apksigner" verify --print-certs $out/app-release.apk | grep 'CN=made-up'
+          "$tools/aapt2" dump badging $out/app-release.apk > badging.txt
+          grep "versionCode='7'" badging.txt
+          grep uses-permission badging.txt
+          if grep -E 'SEND_SMS|SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE' badging.txt; then exit 1; fi

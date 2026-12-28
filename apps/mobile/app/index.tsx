@@ -12,13 +12,14 @@ import { Banner, Button, Group, RowButton, Screen, SlabHill, Text, useLargeText 
 export default function Home() {
   const router = useRouter();
   const { t } = useLocale();
-  const { live, onboarded, allowed, start } = useApp();
+  const { live, onboarded, allowed, start, code } = useApp();
   const voice = useVoiceReady();
   const largeText = useLargeText();
   const number = useNumberName();
   const { wrong } = useReadiness((path) => router.push(path));
-  // Without recordings SOS opens the pictures, which works. That is not a fault to be shown here.
-  const faults = wrong.filter((c) => c.key !== 'phrases');
+  // Without recordings SOS opens the pictures, and without a code the SMS and the calls go: neither is a fault to be
+  // shown here. A code that has stopped working is.
+  const faults = wrong.filter((c) => c.key !== 'phrases' && (c.key !== 'page' || code));
 
   const sos = (pictures: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);

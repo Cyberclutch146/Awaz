@@ -4,16 +4,16 @@ import { mdiAlertCircle, mdiCheckCircle, mdiCloseCircle, mdiPhone, mdiWalk } fro
 import { useState } from "react";
 import { LangSwitch, useLang } from "../state/Lang";
 import { LiveIncidentStore } from "../state/LiveStore";
-import { API_URL, clock, useStore } from "../state/Store";
+import { API_URL, clock, isReal, useStore } from "../state/Store";
 import { CaregiverLoading } from "./Loading";
 import { Button, Card, Field, HillStill, Icon, Mono, RowItem, Rows, SectionTitle } from "./index";
 import { IncidentMap } from "./IncidentMap";
-import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, PhoneQuiet, Timeline, TopLine } from "./Report";
+import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, PhoneQuiet, Timeline, TopLine, useNumber } from "./Report";
 
-const Page = ({ children }: { children: React.ReactNode }) => {
+const Page = ({ incident, children }: { incident?: Incident; children: React.ReactNode }) => {
   return (
     <>
-      <TopLine />
+      <TopLine incident={incident} />
       <main className="mx-auto flex max-w-[560px] flex-col gap-6 px-5 pt-3 pb-12">{children}</main>
     </>
   );
@@ -50,6 +50,7 @@ function IncidentPage({ incident }: { incident: Incident }) {
   const { now, acknowledge, close, me } = useStore();
   const [myName, setMyName] = useState("");
   const [marked, setMarked] = useState<PhraseId | null>(null);
+  const number = useNumber();
   const [calling, setCalling] = useState(false);
   const [closing, setClosing] = useState(false);
   const [unsent, setUnsent] = useState(false);
@@ -65,7 +66,7 @@ function IncidentPage({ incident }: { incident: Incident }) {
   const { conditions, medications, allergies, blood_group, notes } = report.medical;
 
   return (
-    <Page>
+    <Page incident={incident}>
       <header className="flex flex-col gap-1">
         <LangSwitch />
         <h1 className="flex items-center gap-3 text-headline font-bold">
@@ -91,7 +92,7 @@ function IncidentPage({ incident }: { incident: Incident }) {
       {!over && (
         <div className="flex flex-col gap-3">
           <Button big icon={mdiPhone} aria-expanded={calling} onClick={() => setCalling(!calling)}>
-            {t("web.call")}
+            {t("web.call", { number: number(incident) })}
           </Button>
           {calling && (
             <Card className="flex flex-col gap-3">
@@ -101,7 +102,7 @@ function IncidentPage({ incident }: { incident: Incident }) {
                   {text}
                 </p>
               ))}
-              <p className="text-secondary">{t("web.callNote", { number: t("home.simulatedNumber") })}</p>
+              <p className="text-secondary">{isReal(incident) ? t("web.callNoteReal", { name }) : t("web.callNote", { number: number(incident) })}</p>
               <Button variant="neutral" onClick={() => setCalling(false)}>
                 {t("action.close")}
               </Button>

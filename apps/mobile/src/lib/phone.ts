@@ -7,10 +7,11 @@ import AwazNative from '../../modules/awaz-native';
 import { useApp, useVoiceReady } from '../state/AppState';
 import { useLocale } from '../theme/LocaleProvider';
 import { voiceIsOld } from '../speech/voice';
+import { API_URL } from './config';
 import { permissionKeys, type PermissionKey } from './permissions';
 
 export type Check = {
-  key: 'sim' | PermissionKey | 'contacts' | 'voice' | 'battery' | 'phrases';
+  key: 'page' | 'sim' | PermissionKey | 'contacts' | 'voice' | 'battery' | 'phrases';
   name: StringKey;
   /** Null: this build cannot tell. */
   ok: boolean | null;
@@ -32,9 +33,9 @@ const readPhone = (): Phone | null => {
   }
 };
 
-export function useReadiness(go: (path: '/contacts?edit=1' | '/enroll/phrases' | '/consent?edit=1') => void) {
+export function useReadiness(go: (path: '/settings/code' | '/contacts?edit=1' | '/enroll/phrases' | '/consent?edit=1') => void) {
   const { locale } = useLocale();
-  const { allowed, askFor, contacts, consent, isExample } = useApp();
+  const { allowed, askFor, contacts, consent, isExample, code, codeWorks, checkCode } = useApp();
   const voice = useVoiceReady();
   const [phone, setPhone] = useState(readPhone);
   const [old, setOld] = useState(voiceIsOld);
@@ -49,7 +50,8 @@ export function useReadiness(go: (path: '/contacts?edit=1' | '/enroll/phrases' |
     setPhone(readPhone());
     setOld(voiceIsOld());
     ask();
-  }, [ask]);
+    checkCode(code);
+  }, [ask, checkCode, code]);
   useEffect(() => {
     ask();
     // Coming back from the phone's settings.
@@ -81,6 +83,7 @@ export function useReadiness(go: (path: '/contacts?edit=1' | '/enroll/phrases' |
     },
     { key: 'battery', name: 'ready.battery', ok: phone && phone.batteryFree, wrong: 'ready.batteryBad', fix: () => AwazNative?.openBatterySettings() },
     { key: 'phrases', name: 'ready.phrases', ok: voice && !(old && !isExample), wrong: voice ? 'ready.phrasesOld' : 'ready.phrasesBad', fix: () => go(consent.voice ? '/enroll/phrases' : '/consent?edit=1') },
+    ...(API_URL ? [{ key: 'page', name: 'ready.page', ok: codeWorks === 'yes' || (codeWorks === 'no' || !code ? false : null), wrong: code ? 'ready.pageBad' : 'ready.pageNone', fix: () => go('/settings/code') } as const] : []),
   ];
   return { checks, wrong: checks.filter((c) => c.ok === false), look };
 }

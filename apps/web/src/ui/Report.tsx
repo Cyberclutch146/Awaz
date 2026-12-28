@@ -6,7 +6,7 @@ import {
 import { mdiAlertCircle, mdiCheck, mdiGestureTap, mdiHelpCircleOutline, mdiInformationOutline, mdiPhoneOff, mdiWifiOff } from "@mdi/js";
 import { useId, useState } from "react";
 import { useLang } from "../state/Lang";
-import { clock, useStore } from "../state/Store";
+import { clock, isReal, useStore } from "../state/Store";
 import { Banner, Button, Chip, Field, Icon, Mono, Pictogram, RowItem, Rows, SectionTitle } from "./index";
 
 export const messageOf = ({ report }: Incident, locale: Locale) => ({
@@ -15,12 +15,32 @@ export const messageOf = ({ report }: Incident, locale: Locale) => ({
 
 export const firstNameOf = (i: Incident) => i.report.person.name.split(" ")[0];
 
-/** Says at the top of every page what it is: a demo, a test, or out of date. */
-export function TopLine() {
+/** What the emergency number is called for this incident. A test never says 112. */
+export const useNumber = () => {
   const { t } = useLang();
-  const { demo, trouble } = useStore();
-  if (trouble === "offline" || trouble === "busy") return <Banner icon={mdiWifiOff}>{t("web.offline")}</Banner>;
-  return <Banner icon={mdiInformationOutline}>{demo ? t("web.demo") : t("web.testNumber", { number: t("home.simulatedNumber") })}</Banner>;
+  return (incident?: Incident) => (isReal(incident) ? "112" : t("home.simulatedNumber"));
+};
+
+/** What this page is: a demo, a test build, a test report on the real site, or the real thing. */
+export function useWhat() {
+  const { t } = useLang();
+  const { demo } = useStore();
+  const number = useNumber();
+  return (incident?: Incident) =>
+    demo ? t("web.demo") : isReal(incident) ? t("web.not112") : isReal() ? t("web.testReport") : t("web.testNumber", { number: number(incident) });
+}
+
+/** At the top of every page: what it is, and whether it is out of date. */
+export function TopLine({ incident }: { incident?: Incident }) {
+  const { t } = useLang();
+  const { trouble } = useStore();
+  const what = useWhat();
+  return (
+    <>
+      {(trouble === "offline" || trouble === "busy") && <Banner icon={mdiWifiOff}>{t("web.offline")}</Banner>}
+      <Banner icon={mdiInformationOutline}>{what(incident)}</Banner>
+    </>
+  );
 }
 
 /** The other end has gone quiet. That can be a call or no signal, so it says both. */
@@ -193,21 +213,22 @@ export function Conversation({ incident, as }: { incident: Incident; as: "dispat
 const eventKey = (kind: TimelineEvent["kind"], channel?: TimelineEvent["channel"]): StringKey =>
   kind !== "delivered" ? `event.${kind}` : channel === "caregiverCall" ? "event.answered" : channel === "incidentPage" ? "event.page" : "event.delivered";
 
-export function useEventText() {
+export function useEventText(incident: Incident) {
   const { t } = useLang();
+  const number = useNumber()(incident);
   return (first: string, { kind, channel, name, pretend }: TimelineEvent) =>
     kind === "taken"
       ? t("event.taken", { name: name ?? "" })
       : kind === "acknowledged" && name
       ? t(pretend ? "event.goingPretend" : "event.goingName", { name })
       : pretend && channel
-        ? `${t(`channel.${channel}`, { number: t("home.simulatedNumber"), name: name ?? first })}: ${t("status.pretend")}`
-      : t(eventKey(kind, channel), channel && { channel: t(`channel.${channel}`, { number: t("home.simulatedNumber"), name: name ?? first }) });
+        ? `${t(`channel.${channel}`, { number, name: name ?? first })}: ${t("status.pretend")}`
+      : t(eventKey(kind, channel), channel && { channel: t(`channel.${channel}`, { number, name: name ?? first }) });
 }
 
 export function Timeline({ incident }: { incident: Incident }) {
   const { t } = useLang();
-  const say = useEventText();
+  const say = useEventText(incident);
   return (
     <section>
       <SectionTitle>{t("web.timeline")}</SectionTitle>

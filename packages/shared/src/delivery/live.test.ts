@@ -27,10 +27,10 @@ describe.runIf(process.env.AWAZ_LIVE)('phone and server', { timeout: 40_000 }, (
   let base = '';
   let folder = '';
   let port = 0;
-  const start = async () => {
+  const start = async (more: Record<string, string> = {}) => {
     server = spawn('uv', ['run', 'python', '-m', 'awaz_api', '--port', String(port)], {
       cwd: join(import.meta.dirname, '../../../../services/api'),
-      env: { ...process.env, AWAZ_DB: join(folder, 'live.db'), AWAZ_DISPATCH_KEY: 'shared', AWAZ_RELAY: 'simulated' },
+      env: { ...process.env, AWAZ_DB: join(folder, 'live.db'), AWAZ_DISPATCH_KEY: 'shared', AWAZ_RELAY: 'simulated', ...more },
       stdio: 'ignore',
       detached: process.platform !== 'win32',
     });
@@ -54,11 +54,18 @@ describe.runIf(process.env.AWAZ_LIVE)('phone and server', { timeout: 40_000 }, (
     rmSync(folder, { recursive: true, force: true });
   });
 
-  function phone({ sms = async () => 'sent' as const, calls = [] as RelayCall[] }: { sms?: (to: string, text: string) => Promise<'sent'>; calls?: RelayCall[] } = {}) {
+  const admin = (...args: string[]) =>
+    spawnSync('uv', ['run', '-q', 'python', '-m', 'awaz_api.admin', ...args], {
+      cwd: join(import.meta.dirname, '../../../../services/api'),
+      env: { ...process.env, AWAZ_DB: join(folder, 'live.db') },
+      encoding: 'utf8',
+    }).stdout.trim();
+
+  function phone({ code = '', sms = async () => 'sent' as const, calls = [] as RelayCall[] }: { code?: string; sms?: (to: string, text: string) => Promise<'sent'>; calls?: RelayCall[] } = {}) {
     const rows: Partial<Record<string, ChannelAttempt>> = {};
     const heard: string[] = [];
     let saved: Packet[] = [];
-    const office = createOffice({ api, sms, ref: token, save: (p) => (saved = structuredClone(p)) });
+    const office = createOffice({ api, sms, ref: token, code: () => code, save: (p) => (saved = structuredClone(p)) });
     const id = token();
     const key = token() + token();
     const ears = {
@@ -134,6 +141,26 @@ describe.runIf(process.env.AWAZ_LIVE)('phone and server', { timeout: 40_000 }, (
     await start();
     await soon(async () => expect((await api.read(p.id, -1))?.messages.map((m) => m.text)).toEqual(['I am upstairs']), 25_000);
     p.office.halt();
+  });
+
+  it('makes a page only with a code the operator gave, until it is withdrawn', async () => {
+    await stop();
+    await start({ AWAZ_CODES: 'yes' });
+    const code = admin('add-code', 'Arun');
+    expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    await expect(api.checkCode('nonsense')).rejects.toMatchObject({ trouble: 'refused' });
+    await expect(api.checkCode('')).rejects.toMatchObject({ trouble: 'refused' });
+    await api.checkCode(code.toLowerCase());
+    const good = phone({ code });
+    await soon(() => expect(good.rows.incidentPage?.status).toBe('delivered'));
+    good.office.halt();
+    admin('remove-code', 'Arun');
+    const bad = phone({ code });
+    await soon(() => expect(bad.rows.incidentPage).toMatchObject({ status: 'failed', refused: true }));
+    expect(bad.rows.caregiverSms?.status).toBe('delivered');
+    bad.office.halt();
+    await stop();
+    await start();
   });
 
   it('lets nobody into the console without the key', async () => {

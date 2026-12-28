@@ -12,6 +12,13 @@ export function useToneColor(tone: Tone) {
   return colors[tone in names ? names[tone as keyof typeof names] : (tone as Exclude<Tone, keyof typeof names>)];
 }
 
+/**
+ * Text follows the phone's setting up to double. What is large already stops at 48, about three times ordinary text:
+ * beyond that "Listening" and "emergency" are wider than a small phone and break in the middle (D74).
+ */
+const LARGEST = 48;
+const most = (size: number) => Math.min(2, Math.max(1, LARGEST / size));
+
 type Props = Omit<TextProps, 'style' | 'role'> & {
   role?: keyof typeof scale;
   tone?: Tone;
@@ -27,7 +34,7 @@ export function Text({ role = 'bodyLarge', tone = 'primary', weight = 400, mono,
 
   return (
     <NativeText
-      maxFontSizeMultiplier={2}
+      maxFontSizeMultiplier={most(scale[role].size)}
       // Android's default line breaker can drop the last word of Hindi at large text sizes (review M2).
       textBreakStrategy="simple"
       {...props}

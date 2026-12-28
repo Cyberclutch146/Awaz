@@ -8,14 +8,26 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "app.awaz.mobile",
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-front.png",
+        "monochromeImage": "./assets/icon-plain.png",
+        "backgroundColor": "#0B1322"
+      }
     },
     "plugins": [
       "expo-router",
       "expo-status-bar",
       "expo-font",
       "expo-localization",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon-front.png",
+          "imageWidth": 200,
+          "backgroundColor": "#0B1322"
+        }
+      ],
       "expo-sqlite",
       [
         "expo-audio",
@@ -30,6 +42,7 @@
           "locationWhenInUsePermission": "Awaz tells the people who help you where you are."
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

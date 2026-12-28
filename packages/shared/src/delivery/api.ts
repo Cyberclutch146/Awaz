@@ -64,8 +64,10 @@ export function createApi(base: string, fetcher: typeof fetch = (...a) => fetch(
   const patient = { ms: (WAIT_S + 10) * 1000 };
 
   return {
-    create: (id: string, key: string, report: Report, calls: RelayCall[]) =>
-      call<{ version: number; relay: boolean }>('/v1/incidents', { body: { id, key, report, calls } }),
+    /** Without a code that works the server answers "refused", unless it asks for none. */
+    create: (id: string, key: string, report: Report, calls: RelayCall[], { code = '', test = false } = {}) =>
+      call<{ version: number; relay: boolean }>('/v1/incidents', { body: { id, key, report, calls, ...(test && { test }) }, secret: code }),
+    checkCode: (code: string) => call('/v1/code', { secret: code }),
     events: (id: string, key: string, events: PhoneEvent[]) =>
       call<{ version: number; status: Incident['status'] }>(`/v1/incidents/${id}/events`, { body: { events }, secret: key }),
     /** Everything about it, gone from the server. */

@@ -5,6 +5,7 @@ export * from './strings/locales';
 export * from './strings/t';
 export * from './types';
 export * from './machine';
+export * from './map';
 export * from './pressHold';
 export * from './report';
 export * from './pictures';

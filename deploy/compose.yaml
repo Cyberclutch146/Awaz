@@ -18,6 +18,8 @@ services:
       AWAZ_METRICS_KEY: ${AWAZ_METRICS_KEY:-}
       AWAZ_RELAY: ${AWAZ_RELAY:-off}
       AWAZ_RELAY_NUMBERS: ${AWAZ_RELAY_NUMBERS:-}
+      # "yes" lets it ring every contact with an Indian mobile number. Read docs/deploy.md first.
+      AWAZ_RELAY_ANYONE: ${AWAZ_RELAY_ANYONE:-}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_FROM: ${TWILIO_FROM:-}
@@ -26,7 +28,13 @@ services:
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
-      args: { NEXT_PUBLIC_API_URL: "https://${API_HOST:?}" }
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_HOST:?}
+        # Empty until this is really in use: then the pages say 112 and not "Simulated 112".
+        NEXT_PUBLIC_BUILD: ${WEB_BUILD:-}
+        NEXT_PUBLIC_MAP_TILES: ${MAP_TILES:-}
+        NEXT_PUBLIC_MAP_CREDIT: ${MAP_CREDIT:-}
+        NEXT_PUBLIC_MAP_ZOOM: ${MAP_ZOOM:-}
     restart: unless-stopped
 
   caddy:

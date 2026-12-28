@@ -3,7 +3,7 @@ import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from '
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid } from 'react-native';
-import { sendsByItself } from './sms';
+import { callsByItself, sendsByItself } from './sms';
 
 export type PermissionKey = 'mic' | 'location' | 'sms' | 'phone';
 /** `blocked`: the phone will not ask again, only its settings can change it. */
@@ -30,7 +30,7 @@ const all: Record<PermissionKey, { get: () => Promise<Allowance>; ask: () => Pro
 };
 
 /** Only an Android build with our own module can send and call by itself, so only there is it worth asking. */
-export const permissionKeys: PermissionKey[] = sendsByItself ? ['mic', 'location', 'sms', 'phone'] : ['mic', 'location'];
+export const permissionKeys: PermissionKey[] = ['mic', 'location', ...(sendsByItself ? (['sms'] as const) : []), ...(callsByItself ? (['phone'] as const) : [])];
 
 export function usePermissions() {
   const [allowed, setAllowed] = useState<Record<PermissionKey, Allowance>>({ mic: 'no', location: 'no', sms: 'no', phone: 'no' });

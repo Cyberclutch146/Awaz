@@ -11,6 +11,8 @@ export const SIMULATED_112 = (process.env.EXPO_PUBLIC_SIMULATED_112 ?? '').trim(
 export const REAL_112 = !__DEV__ && process.env.EXPO_PUBLIC_BUILD === 'production';
 /** A test build texts and calls only the people on its list. */
 export const MAY_CONTACT = REAL_112 ? 'anyone' : [SIMULATED_112, ...list(process.env.EXPO_PUBLIC_TEST_CONTACTS)];
+/** For a store that does not allow the SMS permission: every message is sent by the person's own hand (D69). */
+export const HAND_SMS = process.env.EXPO_PUBLIC_SMS === 'hand';
 /** Show how sending would look, marked as pretended, for whoever is not on the list. */
 export const PRETEND = !REAL_112 && (__DEV__ || process.env.EXPO_PUBLIC_PRETEND === '1');
 /** Without any of these, development plays the scripted deliveries of the dev panel for the example person. */

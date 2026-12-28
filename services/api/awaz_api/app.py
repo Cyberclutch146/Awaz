@@ -21,7 +21,7 @@ from .config import Settings
 from .people import Bucket, Desk, TooOften
 from .relay import ROUNDS, Provider, Relay, goodbye_xml, script_xml, signed_by_twilio
 from .seal import Seal, key_beside
-from .store import Expired, Missing, Store
+from .store import Expired, Missing, Refused, Store
 
 log = logging.getLogger("awaz")
 
@@ -67,6 +67,8 @@ class NewIncident(Strict):
     key: Annotated[str, Field(min_length=22, max_length=64)]
     report: dict
     calls: Annotated[list[Contact], Field(max_length=5)] = []
+    # Sent by a build that is not a release.
+    test: bool = False
 
 
 class ReplyEvent(Strict):
@@ -267,8 +269,14 @@ def create_app(
 
     # --- the phone ------------------------------------------------------------------------------------------------
 
+    @app.get("/v1/code", status_code=204)
+    async def code(secret: Bearer):
+        """Whether a report made with this code would be taken. The phone asks before it is needed."""
+        if s.needs_code and not store.code_works(secret):
+            raise HTTPException(403)
+
     @app.post("/v1/incidents", status_code=201)
-    async def create(new: NewIncident, response: Response):
+    async def create(new: NewIncident, response: Response, secret: Bearer):
         errors = [".".join(str(p) for p in e.absolute_path) or "report" for e in valid.iter_errors(new.report)]
         try:
             datetime.fromisoformat(new.report["created_at"]).timestamp()
@@ -279,7 +287,11 @@ def create_app(
         if errors:
             raise HTTPException(422, {"where": errors[:5]})
         try:
-            fresh = store.create(new.id, new.key, new.report, [c.model_dump() for c in new.calls])
+            calls = [c.model_dump() for c in new.calls]
+            fresh = store.create(new.id, new.key, new.report, calls, new.test, secret if s.needs_code else None)
+        except Refused:
+            # Not 429: trying again would not help, and the phone has its own ways.
+            raise HTTPException(403) from None
         except (PermissionError, sqlite3.IntegrityError):
             raise HTTPException(409) from None
         if not fresh:
@@ -330,7 +342,7 @@ def create_app(
             store.heard(id, after)
         body = store.get(id)
         if body["version"] <= after:
-            if not wait or not await store.wait_until(lambda: store.version(id) > after, wait):
+            if not wait or not await store.wait_until(lambda: store.version(id) > after, wait, id):
                 return Response(status_code=204)
             body = store.get(id)
         return body

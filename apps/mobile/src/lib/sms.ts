@@ -2,10 +2,11 @@ import { CannotSend, emergencyNumber, MaybeSent, mayContact, type RegionId } fro
 import { sendSMSAsync } from 'expo-sms';
 import { Linking, PermissionsAndroid } from 'react-native';
 import AwazNative from '../../modules/awaz-native';
-import { MAY_CONTACT, PRETEND, REAL_112, SIMULATED_112 } from './config';
+import { HAND_SMS, MAY_CONTACT, PRETEND, REAL_112, SIMULATED_112 } from './config';
 
-/** Whether this build can send by itself: Android, and not in Expo Go. */
-export const sendsByItself = AwazNative !== null;
+/** Whether this build can call by itself: Android, and not in Expo Go. */
+export const callsByItself = AwazNative !== null;
+export const sendsByItself = callsByItself && !HAND_SMS;
 
 const pretend = (ms = 1200) => new Promise<'pretend'>((done) => setTimeout(() => done('pretend'), ms));
 
@@ -16,7 +17,7 @@ export async function sendSms(to: string, text: string, incident: string): Promi
     if (PRETEND) return pretend();
     throw new CannotSend();
   }
-  if (!AwazNative || !(await PermissionsAndroid.check('android.permission.SEND_SMS'))) throw new CannotSend();
+  if (!AwazNative || HAND_SMS || !(await PermissionsAndroid.check('android.permission.SEND_SMS'))) throw new CannotSend();
   try {
     await AwazNative.sendSms(number, text, incident);
   } catch (error) {

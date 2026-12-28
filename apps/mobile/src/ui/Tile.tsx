@@ -43,7 +43,7 @@ export function Tile({ label, picture, icon, onPress, size = 'grid', selected }:
       ) : (
         icon && <Icon name={icon} size={40} tone={selected ? 'onLamp' : 'primary'} />
       )}
-      <Text role="body" weight={600} align="center" tone={selected ? 'onLamp' : 'primary'}>
+      <Text role="body" weight={600} align="center" maxFontSizeMultiplier={1.75} tone={selected ? 'onLamp' : 'primary'}>
         {label}
       </Text>
       {selected && (

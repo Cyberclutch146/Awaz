@@ -6,17 +6,18 @@ import {
 } from '@awaz/shared';
 import { createContext, use, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { API_URL, CONNECTED, REAL_112, SIMULATED_112, WEB_URL } from '../lib/config';
+import { CONNECTED, REAL_112, SIMULATED_112, WEB_URL } from '../lib/config';
 import { stayAwake } from '../lib/awake';
 import { load, save } from '../lib/db';
 import { newToken } from '../lib/ids';
 import { useLocation, worthTelling } from '../lib/location';
-import { office } from '../lib/office';
+import { office, operator } from '../lib/office';
 import { erasePages, finishErasing, pagesToErase, rememberPage } from '../lib/pages';
 import { usePermissions, type Allowance } from '../lib/permissions';
 import { canSendByHand, inCall, openEmergencyCall, ring } from '../lib/sms';
 import { canRecognise, dropPhrase, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment, type OwnId } from '../speech/voice';
 import { useLocale } from '../theme/LocaleProvider';
+import { useCode } from './useCode';
 import { useSilence } from './useSilence';
 
 // JUMP is the dev panel's; OPT_IN follows the no-response setting.
@@ -102,10 +103,12 @@ type Saved = {
   consent: typeof noConsent;
   settings: typeof defaultSettings;
   own: OwnPhrase[];
+  /** From the operator, for the live page (D67). */
+  code: string;
   history: PastIncident[];
 };
 const blank: Saved = {
-  onboarded: false, person: nobody, contacts: [], medical: noMedical, consent: noConsent, settings: defaultSettings, own: [], history: [],
+  onboarded: false, person: nobody, contacts: [], medical: noMedical, consent: noConsent, settings: defaultSettings, own: [], code: '', history: [],
 };
 // Development starts past onboarding, as the fictional Arun Mukherjee, until "Delete everything". Nothing else ever does.
 const example: Saved = {
@@ -170,6 +173,8 @@ function useAppValue() {
   const enrolment = scripted ? allEnrolled : recorded;
   const [settings, setSettings] = useState(start0.state.settings);
   const [own, setOwn] = useState(start0.state.own);
+  const [code, setCode] = useState(start0.state.code);
+  const { codeWorks, checkCode, hasPage } = useCode(code);
   const [history, setHistory] = useState(start0.state.history);
 
   const [practice, setPractice] = useState(false);
@@ -239,7 +244,7 @@ function useAppValue() {
       medical: consent.health ? medical : null,
       fix,
       contacts: contacts.map(firstOf),
-      url: API_URL && WEB_URL && id !== 'draft' ? `${WEB_URL}/i/${id}` : '',
+      url: hasPage && WEB_URL && id !== 'draft' ? `${WEB_URL}/i/${id}` : '',
     });
 
   /** Nothing is said aloud unless a button asks for it: someone may be listening. */
@@ -304,7 +309,7 @@ function useAppValue() {
 
   const post = (id: string, report: Report) => {
     const key = newToken() + newToken();
-    if (API_URL) rememberPage(id, key);
+    if (hasPage) rememberPage(id, key);
     office.send(
       {
         id,
@@ -323,7 +328,7 @@ function useAppValue() {
             : []),
           ...contacts.map((c) => ({ to: c.phone, name: firstOf(c), first: smsText(c.language, report), state: 'waiting' as const, then: [] })),
         ],
-        page: API_URL ? 'waiting' : 'none',
+        page: hasPage ? 'waiting' : 'none',
         outbox: [],
         seen: { questions: 0, helpers: 0, closed: false },
         endedAt: null,
@@ -418,6 +423,11 @@ function useAppValue() {
   const working = !isExample && !practice && (live || !allTold || (unsentYet && settings.timer));
   useEffect(() => stayAwake(working), [working]);
 
+  // Before the next one, which may already make a page.
+  useEffect(() => {
+    operator.code = code;
+  }, [code]);
+
   // Goes on where the phone closed the app.
   useEffect(() => {
     finishErasing();
@@ -464,8 +474,8 @@ function useAppValue() {
 
   // The example person is never saved, so a developer's phone holds no made-up patient.
   useEffect(() => {
-    if (!isExample) save('state', { onboarded, person, contacts, medical, consent, settings, own, history } satisfies Saved);
-  }, [isExample, onboarded, person, contacts, medical, consent, settings, own, history]);
+    if (!isExample) save('state', { onboarded, person, contacts, medical, consent, settings, own, code, history } satisfies Saved);
+  }, [isExample, onboarded, person, contacts, medical, consent, settings, own, code, history]);
   useEffect(() => {
     if (!isExample) save('incident', live ? ({ machine, id: incidentId, helpers, byHand } satisfies Running) : null);
   }, [isExample, live, machine, incidentId, helpers, byHand]);
@@ -499,6 +509,7 @@ function useAppValue() {
     erasePages(pages);
     setExample(false);
     setOwn([]);
+    setCode('');
     setHistory([]);
     setSettings(defaultSettings);
     setPracticeResult(undefined);
@@ -508,7 +519,7 @@ function useAppValue() {
 
   return {
     machine, dispatch, onboarded, setOnboarded, person, setPerson, contacts, setContacts, medical, setMedical,
-    consent, setConsent, allowed, askFor: permissions.ask, enrolment, scripted, settings, setSettings, own, setOwn, removeOwn, history, setHistory,
+    consent, setConsent, allowed, askFor: permissions.ask, enrolment, scripted, settings, setSettings, own, setOwn, removeOwn, code, setCode, codeWorks, checkCode, hasPage, history, setHistory,
     practice, setPractice, practiceResult, draft, fake, setFake, fix, improving: found.improving, helpers, allTold, reply, unsent, sentByHand,
     quiet, ringing, ringer, callEmergency, isExample,
     farewell, live, until, unsentYet, note, stillHere, start, send, tryAgain, finish, deleteEverything,
