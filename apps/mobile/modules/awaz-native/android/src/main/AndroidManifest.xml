@@ -2,6 +2,9 @@
   <uses-permission android:name="android.permission.SEND_SMS" />
   <uses-permission android:name="android.permission.CALL_PHONE" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <!-- A tablet without a SIM can still use everything else. -->
   <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -27,6 +30,14 @@
       <intent-filter>
         <action android:name="android.service.quicksettings.action.QS_TILE" />
       </intent-filter>
+    </service>
+    <service
+      android:name=".SendingService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Keeps retrying a person's emergency messages, and receiving the answers, while a phone call covers the app or the screen is off. Starts only when that person asks for help and stops when it is over." />
     </service>
   </application>
 </manifest>

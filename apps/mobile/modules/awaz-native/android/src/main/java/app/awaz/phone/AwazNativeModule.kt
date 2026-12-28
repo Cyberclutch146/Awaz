@@ -30,6 +30,7 @@ class AwazNativeModule : Module() {
     Function("phoneState") { PhoneState(context).read() }
     AsyncFunction("offlineVoices") { promise: Promise -> PhoneState(context).offlineVoices { promise.resolve(it) } }
     Function("openBatterySettings") { PhoneState(context).openBatterySettings() }
+    Function("stayAwake") { SendingService.start(context) }
     Function("startKey") { StartLink.key(context) }
   }
 }

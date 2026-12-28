@@ -3,16 +3,19 @@ import {
   learn, learning, phrases, recognising, type Candidate, type Heard, type PhraseId, type Take, type Voice,
 } from '@awaz/shared';
 import { useSyncExternalStore } from 'react';
-import { eraseAll, phraseRows, savePhrase, takeRows } from '../lib/db';
+import { eraseAll, load, phraseRows, save, savePhrase, takeRows } from '../lib/db';
 
 export const TAKES = 5;
 /** With this many good takes a phrase can already be recognised. */
 export const ENOUGH = 3;
 
-export type Enrolment = Partial<Record<PhraseId, { takes: number; weak?: boolean }>>;
+/** One of the 25, or a phrase the person typed themselves (D60). */
+export type OwnId = `own_${string}`;
+export type VoiceId = PhraseId | OwnId;
+export type Enrolment = Partial<Record<VoiceId, { takes: number; weak?: boolean }>>;
 
-let model: Voice<PhraseId> = [];
-let weak: ReadonlySet<PhraseId> = new Set();
+let model: Voice<VoiceId> = [];
+let weak: ReadonlySet<VoiceId> = new Set();
 let counts: Enrolment = {};
 /** What was said in this incident, by utterance, to learn from once the person has confirmed it. */
 const said = new Map<number, Take>();
@@ -25,7 +28,7 @@ const changed = () => {
 
 const bytes = (x: Float32Array) => new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
 const floats = (x: Uint8Array) => new Float32Array(x.slice().buffer);
-const persist = (id: PhraseId) => {
+const persist = (id: VoiceId) => {
   const p = model.find((v) => v.id === id);
   savePhrase(id, p?.spread ?? 0, weak.has(id), (p?.takes ?? []).map((t) => ({ sound: bytes(t.sound), noise: bytes(t.noise) })));
 };
@@ -33,24 +36,25 @@ const persist = (id: PhraseId) => {
 export function loadVoice() {
   const known = new Set<string>(phrases.map((p) => p.id));
   const takes = takeRows();
-  const rows = phraseRows().filter((r) => known.has(r.id));
+  const rows = phraseRows().filter((r) => known.has(r.id) || r.id.startsWith('own_'));
   model = rows.map((r) => ({
-    id: r.id as PhraseId,
+    id: r.id as VoiceId,
     spread: r.spread,
     takes: takes.filter((t) => t.phrase === r.id).map((t) => ({ sound: floats(t.sound), noise: floats(t.noise) })),
   }));
-  weak = new Set(rows.filter((r) => r.weak).map((r) => r.id as PhraseId));
+  weak = new Set(rows.filter((r) => r.weak).map((r) => r.id as VoiceId));
   changed();
 }
 
-export function addTake(id: PhraseId, take: Take) {
+export function addTake(id: VoiceId, take: Take) {
   model = learn(model, id, take);
   persist(id);
+  save('voiceAt', Date.now());
   changed();
 }
 
 /** Forgets one phrase, before it is recorded afresh. */
-export function dropPhrase(id: PhraseId) {
+export function dropPhrase(id: VoiceId) {
   model = model.filter((p) => p.id !== id);
   weak = new Set([...weak].filter((w) => w !== id));
   persist(id);
@@ -89,17 +93,29 @@ async function inSlices<T>(work: Generator<void, T>): Promise<T> {
 }
 
 const idsOf = (kind: 'emergency' | 'reply') => new Set(phrases.filter((p) => (p.kind === 'emergency') === (kind === 'emergency')).map((p) => p.id));
-const sets = { emergency: idsOf('emergency'), reply: idsOf('reply') };
+/** Speech can change with an illness, and recordings do not (FR-17). */
+const OLD_MS = 90 * 24 * 3600_000;
+export const voiceIsOld = () => {
+  const at = load<number>('voiceAt');
+  return at !== null && Date.now() - at > OLD_MS;
+};
+
+const sets: Record<'emergency' | 'reply', ReadonlySet<VoiceId>> = { emergency: idsOf('emergency'), reply: idsOf('reply') };
+/** A person's own phrases are answers, never what the emergency is (D60). */
+const fits = (id: VoiceId, kind: 'emergency' | 'reply') => sets[kind].has(id) || (kind === 'reply' && id.startsWith('own_'));
 
 /** The best three. Only phrases that make sense now are considered: emergencies at first, replies during an incident. */
-export const recognise = (take: Take, kind: 'emergency' | 'reply'): Promise<Heard<PhraseId>[]> =>
-  inSlices(recognising(model.filter((p) => sets[kind].has(p.id)), take));
+export function recognise(take: Take, kind: 'emergency'): Promise<Heard<PhraseId>[]>;
+export function recognise(take: Take, kind: 'reply'): Promise<Heard<VoiceId>[]>;
+export function recognise(take: Take, kind: 'emergency' | 'reply'): Promise<Heard<VoiceId>[]> {
+  return inSlices(recognising(model.filter((p) => fits(p.id, kind)), take));
+}
 
 export const canRecognise = (counts: Enrolment, kind: 'emergency' | 'reply') =>
-  Object.entries(counts).some(([id, c]) => sets[kind].has(id as PhraseId) && c.takes >= ENOUGH);
+  Object.entries(counts).some(([id, c]) => fits(id as VoiceId, kind) && !!c && c.takes >= ENOUGH);
 
 /** Can it tell this phrase from the others? Each take is tried against all the rest. */
-export async function checkPhrase(id: PhraseId) {
+export async function checkPhrase(id: VoiceId) {
   const mine = model.find((p) => p.id === id);
   if (!mine || model.length < 3) return;
   let right = 0;

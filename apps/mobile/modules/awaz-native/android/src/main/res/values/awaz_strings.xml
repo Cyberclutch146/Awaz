@@ -3,4 +3,5 @@
   <string name="awaz_sos">SOS</string>
   <string name="awaz_sos_label">Awaz SOS</string>
   <string name="awaz_sos_open">Opens Awaz to ask for help</string>
+  <string name="awaz_open">Awaz is open</string>
 </resources>

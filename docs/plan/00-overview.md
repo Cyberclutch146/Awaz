@@ -64,6 +64,12 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D56 | **Limits follow the incident, not the address,** because Indian mobile networks put many people behind one. A number is rung or texted at most 6 times an hour each, and the server makes at most 200 calls and 200 texts a day. | 2026-12-28 |
 | D57 | **"Delete everything" reaches the server.** The app keeps only the random id and key of its pages until the server has confirmed. | 2026-12-28 |
 | D58 | **Production mode refuses to start half set up:** no key for the data, no https, a shared console key or a pretend phone company. Emergency numbers stay blocked in every mode. Not built, because D27 made them needless or no public interface exists: speech endpoints, Firebase, the ERSS adapter. | 2026-12-28 |
+| D59 | **Sending goes on behind a call.** While an incident runs, or people still have to hear its end, a foreground service (type `specialUse`) keeps the app's timers alive for at most three hours. If Android refuses it, everything works as before. Its notification says nothing about an emergency. | 2026-12-28 |
+| D60 | **A person's own phrases (FR-12) are answers, not emergencies.** Up to 12, typed by them, shown as buttons during an incident and recognised once recorded. They go out as typed. They are never offered as what the emergency is: the report stays made of the 25 known phrases. | 2026-12-28 |
+| D61 | **History can be shared (FR-81)** as plain text through the phone's own share sheet, one incident at a time and only when the person presses the button. | 2026-12-28 |
+| D62 | **Old recordings (FR-17):** the readiness check says so after three months without a new recording. It is not shown on the home screen and stops nothing. | 2026-12-28 |
+| D63 | **Being in a call, or coming back to the app, counts as a sign of life,** so nobody on the phone with 112 is reported as not responding. | 2026-12-28 |
+| D64 | **No SQLCipher on the phone.** Android already encrypts the storage and backups are off. A lost key would make Awaz forget the contacts, which is worse in an emergency. | 2026-12-28 |
 
 Add a row here whenever an interview settles something new.
 ## PRD corrections (D8)
@@ -143,5 +149,5 @@ Not fixed, because no task covered them. Take each up with the task or part it n
 - "Remove animations" is read once at app start. Part 8.
 - Not yet tested: a release build, the `awaz://` link, keyboard and switch access, a visible focus mark, predictive Back, and the new screens on Android and in a browser.
 - Without the yes to health details the message says "Medical: Unknown". Whether it should say nothing instead is the owner's call.
-- Android pauses the app behind a phone call or a dark screen, and sending again waits until it is back. A foreground service would solve it (P1 in the PRD).
+- The foreground service that keeps sending going behind a call (D59) has not run on a phone. Without it, or after Android ends the app, sending waits until Awaz is opened again.
 - The app fetches all 25 phrases' comparisons on the phone's one JavaScript thread, in slices. Timed only on a server (`docs/speech.md`).

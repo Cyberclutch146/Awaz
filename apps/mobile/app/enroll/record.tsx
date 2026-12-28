@@ -1,11 +1,11 @@
 // Five good takes of one phrase. Each is checked at once, and only its shape is kept, not the sound.
-import { checkTake, makeTake, phrases, size, space, type PhraseId, type Quality } from '@awaz/shared';
+import { checkTake, makeTake, phrases, size, space, type Quality } from '@awaz/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, useWindowDimensions, View } from 'react-native';
 import { play, stopPlaying } from '../../src/speech/playback';
 import { useMicrophone } from '../../src/speech/useMicrophone';
-import { addTake, checkPhrase, dropPhrase, TAKES, useEnrolment } from '../../src/speech/voice';
+import { addTake, checkPhrase, dropPhrase, TAKES, useEnrolment, type VoiceId } from '../../src/speech/voice';
 import { PAUSES, useApp } from '../../src/state/AppState';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { Night, useTheme } from '../../src/theme/ThemeProvider';
@@ -35,11 +35,13 @@ function Takes({ n }: { n: number }) {
 function Recorder() {
   const router = useRouter();
   const { t } = useLocale();
-  const { settings } = useApp();
+  const { settings, own } = useApp();
   const enrolment = useEnrolment();
   const { height } = useWindowDimensions();
-  const id = (useLocalSearchParams<{ phrase?: string }>().phrase ?? phrases[0].id) as PhraseId;
-  const phrase = phrases.find((p) => p.id === id) ?? phrases[0];
+  const id = useLocalSearchParams<{ phrase?: string }>().phrase;
+  const mine = own.find((p) => p.id === id);
+  const known = phrases.find((p) => p.id === id) ?? phrases[0];
+  const phrase: { id: VoiceId; text: string } = mine ?? { id: known.id, text: t(known.key) };
   const kept = enrolment[phrase.id];
   const [recording, setRecording] = useState(false);
   const [result, setResult] = useState<Quality | null>(null);
@@ -52,7 +54,7 @@ function Recorder() {
   const good = result === 'good';
 
   const goOn = () => {
-    const after = phrases[phrases.indexOf(phrase) + 1];
+    const after = mine ? undefined : phrases[phrases.indexOf(known) + 1];
     if (after) router.replace({ pathname: '/enroll/record', params: { phrase: after.id } });
     else router.back();
   };
@@ -92,7 +94,7 @@ function Recorder() {
   const main = recording ? (
     <Button size="emergency" icon="stop" label={t('record.stop')} onPress={stop} />
   ) : complete ? (
-    <Button size="emergency" label={t('record.nextPhrase')} onPress={goOn} />
+    <Button size="emergency" label={t(mine ? 'action.done' : 'record.nextPhrase')} onPress={goOn} />
   ) : (
     <Button
       size="emergency"
@@ -120,7 +122,7 @@ function Recorder() {
           {t(noMic ? 'record.noMic' : recording ? 'record.recording' : 'record.say')}
         </Text>
         <Text role="display" weight={700} accessibilityRole="header">
-          {t(phrase.key)}
+          {phrase.text}
         </Text>
       </View>
       <Takes n={takes} />

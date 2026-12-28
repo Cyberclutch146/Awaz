@@ -7,6 +7,7 @@ import {
 import { createContext, use, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { API_URL, CONNECTED, REAL_112, SIMULATED_112, WEB_URL } from '../lib/config';
+import { stayAwake } from '../lib/awake';
 import { load, save } from '../lib/db';
 import { newToken } from '../lib/ids';
 import { useLocation, worthTelling } from '../lib/location';
@@ -14,7 +15,7 @@ import { office } from '../lib/office';
 import { erasePages, finishErasing, pagesToErase, rememberPage } from '../lib/pages';
 import { usePermissions, type Allowance } from '../lib/permissions';
 import { canSendByHand, inCall, openEmergencyCall, ring } from '../lib/sms';
-import { canRecognise, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment } from '../speech/voice';
+import { canRecognise, dropPhrase, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment, type OwnId } from '../speech/voice';
 import { useLocale } from '../theme/LocaleProvider';
 import { useSilence } from './useSilence';
 
@@ -88,6 +89,10 @@ export const defaultSettings = {
   ask: 'normal' as 'more' | 'normal' | 'less',
 };
 
+/** A phrase the person typed themselves, sent as an answer exactly as it is (D60). */
+export type OwnPhrase = { id: OwnId; text: string };
+export const MAX_OWN = 12;
+
 /** What is kept between runs. Recordings are kept apart, in `speech/voice.ts`. */
 type Saved = {
   onboarded: boolean;
@@ -96,10 +101,11 @@ type Saved = {
   medical: Medical;
   consent: typeof noConsent;
   settings: typeof defaultSettings;
+  own: OwnPhrase[];
   history: PastIncident[];
 };
 const blank: Saved = {
-  onboarded: false, person: nobody, contacts: [], medical: noMedical, consent: noConsent, settings: defaultSettings, history: [],
+  onboarded: false, person: nobody, contacts: [], medical: noMedical, consent: noConsent, settings: defaultSettings, own: [], history: [],
 };
 // Development starts past onboarding, as the fictional Arun Mukherjee, until "Delete everything". Nothing else ever does.
 const example: Saved = {
@@ -163,6 +169,7 @@ function useAppValue() {
   const scripted = isExample && !Object.keys(recorded).length;
   const enrolment = scripted ? allEnrolled : recorded;
   const [settings, setSettings] = useState(start0.state.settings);
+  const [own, setOwn] = useState(start0.state.own);
   const [history, setHistory] = useState(start0.state.history);
 
   const [practice, setPractice] = useState(false);
@@ -360,10 +367,12 @@ function useAppValue() {
   const later = (kind: FollowUp, report: Report) => (name: string | null) => followUpText(languageOf(name), kind, report);
 
   /** An answer from the person. Says how it went out, so the screen never claims more than that. */
-  const reply = (key: StringKey): ReplyWent => {
-    dispatch({ type: 'REPLY', message: { from: 'user', text: t(key), at: new Date().toISOString() } });
+  const reply = (answer: StringKey | OwnPhrase): ReplyWent => {
+    const say = (locale: Locale) => (typeof answer === 'string' ? translate(locale, answer) : answer.text);
+    const text = typeof answer === 'string' ? t(answer) : answer.text;
+    dispatch({ type: 'REPLY', message: { from: 'user', text, at: new Date().toISOString() } });
     if (!incidentId) return 'page'; // Practice, and the scripted deliveries.
-    return office.reply(incidentId, t(key), (name) => `${person.name.trim() || 'Awaz'}: ${translate(languageOf(name), key)}`);
+    return office.reply(incidentId, text, (name) => `${person.name.trim() || 'Awaz'}: ${say(languageOf(name))}`);
   };
   const notResponding = () => {
     const text = t('active.notResponding');
@@ -401,8 +410,13 @@ function useAppValue() {
     settings.timerSeconds,
     // Every word heard or picked is a sign of life. A question from the other side is not.
     unsentYet ? machine : 'active',
+    inCall,
     noAnswer,
   );
+
+  // Behind a call or a dark screen Android would stop every timer, and with them each new try (D59).
+  const working = !isExample && !practice && (live || !allTold || (unsentYet && settings.timer));
+  useEffect(() => stayAwake(working), [working]);
 
   // Goes on where the phone closed the app.
   useEffect(() => {
@@ -450,8 +464,8 @@ function useAppValue() {
 
   // The example person is never saved, so a developer's phone holds no made-up patient.
   useEffect(() => {
-    if (!isExample) save('state', { onboarded, person, contacts, medical, consent, settings, history } satisfies Saved);
-  }, [isExample, onboarded, person, contacts, medical, consent, settings, history]);
+    if (!isExample) save('state', { onboarded, person, contacts, medical, consent, settings, own, history } satisfies Saved);
+  }, [isExample, onboarded, person, contacts, medical, consent, settings, own, history]);
   useEffect(() => {
     if (!isExample) save('incident', live ? ({ machine, id: incidentId, helpers, byHand } satisfies Running) : null);
   }, [isExample, live, machine, incidentId, helpers, byHand]);
@@ -463,6 +477,11 @@ function useAppValue() {
     done: () => setByHand((list) => list.filter((x) => x !== r)),
   }));
   const allowed: Record<keyof typeof permissions.allowed, Allowance> = isExample ? { mic: 'yes', location: 'yes', sms: 'yes', phone: 'yes' } : permissions.allowed;
+
+  const removeOwn = (id: OwnId) => {
+    dropPhrase(id);
+    setOwn((list) => list.filter((p) => p.id !== id));
+  };
 
   const deleteEverything = () => {
     if (live) return;
@@ -479,6 +498,7 @@ function useAppValue() {
     eraseEverything();
     erasePages(pages);
     setExample(false);
+    setOwn([]);
     setHistory([]);
     setSettings(defaultSettings);
     setPracticeResult(undefined);
@@ -488,7 +508,7 @@ function useAppValue() {
 
   return {
     machine, dispatch, onboarded, setOnboarded, person, setPerson, contacts, setContacts, medical, setMedical,
-    consent, setConsent, allowed, askFor: permissions.ask, enrolment, scripted, settings, setSettings, history, setHistory,
+    consent, setConsent, allowed, askFor: permissions.ask, enrolment, scripted, settings, setSettings, own, setOwn, removeOwn, history, setHistory,
     practice, setPractice, practiceResult, draft, fake, setFake, fix, improving: found.improving, helpers, allTold, reply, unsent, sentByHand,
     quiet, ringing, ringer, callEmergency, isExample,
     farewell, live, until, unsentYet, note, stillHere, start, send, tryAgain, finish, deleteEverything,

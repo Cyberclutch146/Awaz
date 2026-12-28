@@ -6,6 +6,7 @@ import { AppState, Linking } from 'react-native';
 import AwazNative from '../../modules/awaz-native';
 import { useApp, useVoiceReady } from '../state/AppState';
 import { useLocale } from '../theme/LocaleProvider';
+import { voiceIsOld } from '../speech/voice';
 import { permissionKeys, type PermissionKey } from './permissions';
 
 export type Check = {
@@ -36,6 +37,7 @@ export function useReadiness(go: (path: '/contacts?edit=1' | '/enroll/phrases' |
   const { allowed, askFor, contacts, consent, isExample } = useApp();
   const voice = useVoiceReady();
   const [phone, setPhone] = useState(readPhone);
+  const [old, setOld] = useState(voiceIsOld);
   const [gps, setGps] = useState<boolean | null>(null);
   const [voices, setVoices] = useState<string[] | null>(null);
 
@@ -45,6 +47,7 @@ export function useReadiness(go: (path: '/contacts?edit=1' | '/enroll/phrases' |
   }, []);
   const look = useCallback(() => {
     setPhone(readPhone());
+    setOld(voiceIsOld());
     ask();
   }, [ask]);
   useEffect(() => {
@@ -77,7 +80,7 @@ export function useReadiness(go: (path: '/contacts?edit=1' | '/enroll/phrases' |
       fix: () => void Linking.sendIntent('com.android.settings.TTS_SETTINGS').catch(() => Linking.openSettings()),
     },
     { key: 'battery', name: 'ready.battery', ok: phone && phone.batteryFree, wrong: 'ready.batteryBad', fix: () => AwazNative?.openBatterySettings() },
-    { key: 'phrases', name: 'ready.phrases', ok: voice, wrong: 'ready.phrasesBad', fix: () => go(consent.voice ? '/enroll/phrases' : '/consent?edit=1') },
+    { key: 'phrases', name: 'ready.phrases', ok: voice && !(old && !isExample), wrong: voice ? 'ready.phrasesOld' : 'ready.phrasesBad', fix: () => go(consent.voice ? '/enroll/phrases' : '/consent?edit=1') },
   ];
   return { checks, wrong: checks.filter((c) => c.ok === false), look };
 }

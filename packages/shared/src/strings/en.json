@@ -477,5 +477,16 @@
   "dispatch.signIn": "Sign in",
   "dispatch.signOut": "Sign out",
   "dispatch.wrong": "That name and password do not go together",
-  "dispatch.tooOften": "Too many tries. Wait 15 minutes."
+  "dispatch.tooOften": "Too many tries. Wait 15 minutes.",
+  "own.title": "My own phrases",
+  "own.body": "Short answers you use often, like a name or a medicine. They show as buttons after you have asked for help.",
+  "own.add": "Add a phrase",
+  "own.edit": "Change this phrase",
+  "own.text": "What should be sent",
+  "own.example": "For example: Call my neighbour Rina",
+  "own.error": "Type a phrase first",
+  "own.record": "Record it in my voice",
+  "own.full": "You have the most phrases Awaz can keep: {max}",
+  "history.share": "Share this",
+  "ready.phrasesOld": "Last recorded more than 3 months ago. If your speech has changed, record again."
 }

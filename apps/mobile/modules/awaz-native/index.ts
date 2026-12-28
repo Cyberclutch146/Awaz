@@ -13,6 +13,8 @@ declare class AwazNative extends NativeModule<Events> {
   /** Languages this phone can speak without internet, like "bn". */
   offlineVoices(): Promise<string[]>;
   openBatterySettings(): void;
+  /** Starts the service that keeps timers running. False when Android refused it. */
+  stayAwake(): boolean;
   /** What a real tap on the widget or the tile brings with it. */
   startKey(): string;
 }

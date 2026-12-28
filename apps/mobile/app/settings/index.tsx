@@ -36,7 +36,7 @@ function Stepper() {
 export default function Settings() {
   const router = useRouter();
   const { t, locale, setLocale } = useLocale();
-  const { settings, setSettings, dispatch, person, contacts, history, deleteEverything, live, consent } = useApp();
+  const { settings, setSettings, dispatch, person, contacts, history, deleteEverything, live, consent, own } = useApp();
   const { speak } = useSpeech();
   const number = useNumberName();
   const [sheet, setSheet] = useState<'language' | 'rate' | 'ask' | 'pause' | 'delete' | null>(null);
@@ -127,6 +127,7 @@ export default function Settings() {
 
       <Group title={t('settings.yourVoice')}>
         <RowButton icon="microphone-outline" label={t('settings.rerecord')} onPress={() => router.push(consent.voice ? '/enroll/phrases' : '/consent?edit=1')} />
+        <RowButton icon="message-text-outline" label={t('own.title')} detail={own.length ? own.map((p) => p.text).join(', ') : undefined} onPress={() => router.push('/settings/phrases')} />
       </Group>
 
       <Group title={t('settings.history')}>

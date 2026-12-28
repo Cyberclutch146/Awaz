@@ -1,7 +1,7 @@
 import { messageLines, onlyPretended, progress, space, type Message, type PhraseId, type StringKey } from '@awaz/shared';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
-import { firstName, useApp, usePracticeQuestions, waitingQuestion } from '../../state/AppState';
+import { firstName, useApp, usePracticeQuestions, waitingQuestion, type OwnPhrase } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Card, Group, Icon, Row, Screen, Sheet, Text, Tile, TopBar, type IconName } from '../../ui';
 import { Channels, clock, FlowTop, PracticeStrip, StillThere } from './Flow';
@@ -44,7 +44,7 @@ export function Conversation({ messages }: { messages: Message[] }) {
 
 export function Active() {
   const { t, locale } = useLocale();
-  const { machine, dispatch, contacts, practice, stillHere, reply, helpers } = useApp();
+  const { machine, dispatch, contacts, practice, stillHere, reply, helpers, own } = useApp();
   const { speak, say, stop } = useSpeech();
   const [ending, setEnding] = useState(false);
   const [details, setDetails] = useState(false);
@@ -63,12 +63,12 @@ export function Active() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
 
-  const answer = (key: StringKey) => {
+  const answer = (key: StringKey | OwnPhrase) => {
     stillHere();
     stop();
     const went = reply(key);
     const word = went === 'page' || went === 'sms' ? 'active.sent' : went === 'later' ? 'active.willSend' : went === 'pretend' ? 'sending.pretendHint' : 'active.notSent';
-    const said = t(word, { reply: t(key) });
+    const said = t(word, { reply: typeof key === 'string' ? t(key) : key.text });
     if (key === 'reply.repeat') speak(messageLines(locale, report).map((l) => l.text).join(' '));
     setSnack({ text: said, ok: went !== 'none' && went !== 'later' });
     AccessibilityInfo.announceForAccessibility(said);
@@ -161,6 +161,9 @@ export function Active() {
             </View>
           ))}
           <Button variant="neutral" label={t('reply.dont_know')} onPress={() => answer('reply.dont_know')} />
+          {own.map((p) => (
+            <Button key={p.id} variant="neutral" label={p.text} onPress={() => answer(p)} />
+          ))}
           <SpokenReply onReply={answer} onOk={() => setEnding(true)} />
         </View>
       )}
