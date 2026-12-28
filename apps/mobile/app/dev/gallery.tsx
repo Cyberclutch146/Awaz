@@ -148,7 +148,7 @@ function GalleryScreen() {
 
       <Section title="Group">
         <Group title="Status">
-          <StatusRow icon="message-text-outline" name="Simulated 112" status={t('status.delivered')} statusIcon="check-circle" tone="ok" />
+          <StatusRow icon="message-text-outline" name="Simulated 112" status={t('status.arrived')} statusIcon="check-circle" tone="ok" />
           <StatusRow
             icon="web"
             name="Live page"

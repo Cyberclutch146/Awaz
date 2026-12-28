@@ -1,4 +1,5 @@
 import type { Said } from './report';
+import type { StringKey } from './strings/t';
 import type { Candidate, ChannelAttempt, Message, PhraseId, Report } from './types';
 
 // PRD sections 11.6 and 12.2.
@@ -7,6 +8,8 @@ export const PRESELECT_AT = 0.75;
 // the right phrase was among the three shown in 94 of 100 answers between this and 0.75 (docs/speech.md).
 export const UNSURE_AT = 0.15;
 export const MAX_UTTERANCES = 3;
+/** After this many tries with nothing understood the pictures open by themselves. */
+export const TRIES_BEFORE_PICTURES = 2;
 
 export type IncidentState =
   | 'idle' | 'listening' | 'grid' | 'confirming' | 'sending'
@@ -60,6 +63,9 @@ export const initialMachine = (noResponseOptIn = false): Machine => ({
 const choose = (chosen: Said[], said: Said): Said[] =>
   chosen.some((c) => c.phraseId === said.phraseId) ? chosen : [...chosen, said];
 
+const afterTry = (tries: number, chosen: Said[]): IncidentState =>
+  tries === MAX_UTTERANCES ? 'confirming' : tries === TRIES_BEFORE_PICTURES && !chosen.length ? 'grid' : 'listening';
+
 /**
  * The live page is only a page, and starting a call only dials: until a message gets through, or a caregiver answers,
  * nobody has been reached.
@@ -75,6 +81,26 @@ const isMessage = (c: ChannelAttempt) => c.channel === 'sms112' || c.channel ===
 /** This build sent nothing to anyone, it only showed how that looks. */
 export const onlyPretended = (channels: ChannelAttempt[]) =>
   reachedSomeone(channels) && channels.every((c) => !reaches(c) || c.status !== 'delivered' || !!c.pretend);
+
+/** How far the news has come. A message that left is not yet one that arrived, and neither is an answer. */
+export function progress(channels: ChannelAttempt[], answered = false): 'none' | 'left' | 'arrived' | 'answered' {
+  const real = channels.filter((c) => c.status === 'delivered' && !c.pretend);
+  if (answered || real.some((c) => c.channel === 'caregiverCall')) return 'answered';
+  if (real.some((c) => c.arrived)) return 'arrived';
+  return reachedSomeone(channels) ? 'left' : 'none';
+}
+
+/** The words for one row. "Delivered" would claim more than a phone knows, so it is never said. */
+export function statusKey({ channel, status, pretend, unsure, arrived, rang }: ChannelAttempt): StringKey {
+  if (pretend) return 'status.pretend';
+  if (unsure) return 'status.unsure';
+  if (channel === 'call112' && status === 'sending') return 'status.dialled';
+  if (channel === 'caregiverCall') {
+    return ({ queued: 'status.callNext', sending: 'status.calling', delivered: 'status.answered', retrying: 'status.retrying', failed: rang ? 'status.rang' : 'status.callFailed' } as const)[status];
+  }
+  if (status === 'delivered') return channel === 'incidentPage' ? 'status.pageReady' : arrived ? 'status.arrived' : 'status.left';
+  return `status.${status}`;
+}
 
 export const inIncident = (state: IncidentState) => state === 'sending' || state === 'retrying' || state === 'active';
 
@@ -94,14 +120,14 @@ export function incidentReducer(m: Machine, event: IncidentEvent): Machine {
       const clear = top.confidence >= (event.preselect ?? PRESELECT_AT);
       const awaitingPick = !clear && top.confidence >= UNSURE_AT;
       const chosen = clear ? choose(m.chosen, { ...top, by: 'voice', utterance: utterances.length }) : m.chosen;
-      const next = utterances.length === MAX_UTTERANCES && !awaitingPick ? 'confirming' : state;
+      const next = awaitingPick ? state : afterTry(utterances.length, chosen);
       return { ...m, state: next, utterances, chosen, awaitingPick, heard: clear ? top.phraseId : null };
     }
 
     case 'PICK': {
       if (state !== 'listening' || !m.awaitingPick) return m;
       const chosen = event.phraseId ? choose(m.chosen, { phraseId: event.phraseId, by: 'user', utterance: m.utterances.length }) : m.chosen;
-      const next = m.utterances.length === MAX_UTTERANCES ? 'confirming' : state;
+      const next = afterTry(m.utterances.length, chosen);
       return { ...m, state: next, chosen, awaitingPick: false, heard: event.phraseId };
     }
 

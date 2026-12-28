@@ -1,8 +1,9 @@
-import { edge, radius, size as sizes, space } from '@awaz/shared';
+import { edge, hasPicture, radius, size as sizes, space, type PhraseId } from '@awaz/shared';
 import type { ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
+import { Pictogram } from './Pictogram';
 import { Text, type Tone } from './Text';
 import { Touchable } from './Touchable';
 
@@ -14,6 +15,8 @@ type Props = {
   /** Second line under the label, for the SOS slab. */
   hint?: string;
   icon?: IconName;
+  /** One of Awaz's own pictures, in place of an icon. */
+  picture?: PhraseId;
   disabled?: boolean;
   /** Share a row equally with its siblings. */
   grow?: boolean;
@@ -26,7 +29,7 @@ type Props = {
 };
 
 export function Button(props: Props) {
-  const { label, onPress, variant = 'action', size = 'standard', icon, hint, disabled, grow, hug, backdrop } = props;
+  const { label, onPress, variant = 'action', size = 'standard', icon, picture, hint, disabled, grow, hug, backdrop } = props;
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
   const slab = size === 'slab';
@@ -77,8 +80,8 @@ export function Button(props: Props) {
           </View>
         </>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[8] }}>
-          {icon && <Icon name={icon} tone={tone} />}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: picture ? space[16] : space[8] }}>
+          {picture && hasPicture(picture) ? <Pictogram name={picture} size={56} /> : icon && <Icon name={icon} tone={tone} />}
           <Text role={emergency ? 'title' : 'bodyLarge'} weight={primary || emergency ? 700 : 600} tone={tone} align="center">
             {label}
           </Text>

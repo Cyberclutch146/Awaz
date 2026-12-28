@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeReport } from '../fixtures/incidents';
 import type { ChannelAttempt, Incident } from '../types';
-import { ApiError, createApi, follow, type Api, type PhoneEvent } from './api';
+import { ApiError, createApi, follow, type Api, type PhoneEvent, type RelayCall } from './api';
 import { fullNumber, mayContact } from './numbers';
+import { emergencyNumber, regionIds, regions } from './regions';
 import { CannotSend, createOffice, MaybeSent, type Packet } from './office';
 
 const ID = 'AAAAAAAAAAAAAAAAAAAAAA';
@@ -25,6 +26,7 @@ function setup({ sms, online = true, relay = false }: { sms?: (to: string, tries
   const events: PhoneEvent[] = [];
   const rows: Record<string, ChannelAttempt> = {};
   const heard: string[] = [];
+  const rung: string[][] = [];
   const server = { online, created: 0, page: { status: 'active', messages: [], timeline: [], channels: [], version: 1 } as unknown as Incident & { version: number } };
   const net = () => {
     if (!server.online) throw new ApiError('offline');
@@ -58,8 +60,9 @@ function setup({ sms, online = true, relay = false }: { sms?: (to: string, tries
     onHelper: ({ name }: { name: string | null }) => heard.push(`helper ${name}`),
     onPageClosed: () => heard.push('closed'),
     onAllTold: () => heard.push('all told'),
+    onRing: (calls: RelayCall[]) => rung.push(calls.map((c) => c.name)),
   };
-  return { office, ears, sent, tries, events, rows, heard, server, saved: () => saved };
+  return { office, ears, sent, tries, events, rows, heard, rung, server, saved: () => saved };
 }
 const noSignal = new Error('no signal');
 const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -357,6 +360,69 @@ describe('office', () => {
     expect(s.rows.sms112).toMatchObject({ status: 'delivered', unsure: true });
   });
 
+  const call = (name: string): RelayCall => ({ token: name, name, phone: '', language: 'bn', script: '' });
+
+  it('without a server that calls, this phone rings the contacts, once, and after every message', async () => {
+    let release = () => {};
+    for (const [online, relay, page] of [[true, false, 'waiting'], [false, true, 'waiting'], [true, true, 'none']] as const) {
+      const s = setup({ online, relay });
+      s.office.send(packet({ page, calls: [call('Mitali'), call('Ria')] }), s.ears);
+      await later(10);
+      expect(s.rung).toEqual([['Mitali', 'Ria']]);
+      s.server.online = true;
+      await later(120_000);
+      expect(s.rung).toHaveLength(1);
+      // The server never gets calls this phone is making.
+      expect(s.office.packet(ID)?.calls).toEqual([]);
+      s.office.halt();
+    }
+    const s = setup();
+    const slow = createOffice({ api: null, ref: () => 'r', save: () => {}, sms: () => new Promise((r) => (release = () => r('sent'))) });
+    slow.send(packet({ page: 'none', readers: [packet().readers[0]], calls: [call('Mitali')] }), s.ears);
+    await later(5_000);
+    expect(s.rung).toEqual([]);
+    release();
+    await later(10);
+    expect(s.rung).toHaveLength(1);
+  });
+
+  it('a server that calls is left to it, and a restart rings nobody twice', async () => {
+    const s = setup({ relay: true });
+    s.office.send(packet({ calls: [call('Mitali')] }), s.ears);
+    await later(10_000);
+    expect(s.rung).toEqual([]);
+    const off = setup({ online: false });
+    off.office.send(packet({ calls: [call('Mitali')] }), off.ears);
+    await later(10);
+    const again = setup();
+    again.office.resume(off.saved(), ID, again.ears, Date.now());
+    await later(60_000);
+    expect(off.rung).toHaveLength(1);
+    expect(again.rung).toEqual([]);
+  });
+
+  it('tells a message that left from one that arrived', async () => {
+    const s = setup();
+    s.office.send(packet(), s.ears);
+    await later(10);
+    expect(s.rows.caregiverSms.arrived).toBeUndefined();
+    s.office.arrived(ID, '+919800000001');
+    expect(s.rows.caregiverSms.arrived).toBeUndefined(); // Ria's phone has not said so yet.
+    s.office.arrived(ID, '+919800000002');
+    s.office.arrived(ID, '+919800000000');
+    expect(s.rows.caregiverSms.arrived).toBe(true);
+    expect(s.rows.sms112.arrived).toBe(true);
+  });
+
+  it('a delivery report that comes before the phone says "sent" is not lost', async () => {
+    const s = setup({ sms: (_, n) => (n < 2 ? new MaybeSent() : 'sent') });
+    s.office.send(packet({ readers: [packet().readers[0]] }), s.ears);
+    await later(10);
+    s.office.arrived(ID, '+919800000000');
+    await later(6_000);
+    expect(s.rows.sms112).toMatchObject({ status: 'delivered', arrived: true });
+  });
+
   it('nobody is rung about something that ended before the page was made', async () => {
     const s = setup({ online: false });
     const p = packet({ calls: [{ token: 't', name: 'Mitali', phone: '', language: 'bn', script: '' }] });
@@ -378,6 +444,26 @@ describe('office', () => {
 });
 
 describe('numbers', () => {
+  it('knows the emergency lines that look like ordinary numbers', () => {
+    for (const typed of ['7233000100', '+91 72330 00100', '07233000100', '7570000100']) {
+      expect(mayContact(typed, 'anyone')).toBeNull();
+      expect(mayContact(typed, [typed])).toBeNull();
+    }
+    // Whatever the table of states names is blocked, so a new row cannot open a way round.
+    for (const id of regionIds) if (regions[id].number) expect(mayContact(regions[id].number!, 'anyone'), id).toBeNull();
+  });
+  it('opens the real number only in a release, and a text line only when the state confirms it', () => {
+    for (const id of regionIds) for (const way of ['call', 'text'] as const) {
+      expect(emergencyNumber(way, id, false, '+919800000001')).toBe('+919800000001');
+      expect(emergencyNumber(way, id, false, null)).toBeNull();
+    }
+    expect(emergencyNumber('call', 'WB', true, null)).toBe('112');
+    expect(emergencyNumber('text', 'WB', true, null)).toBeNull();
+    expect(emergencyNumber('text', 'BR', true, null)).toBe('112');
+    expect(emergencyNumber('text', 'UP', true, null)).toBe('7233000100');
+    expect(emergencyNumber('text', 'other', true, null)).toBeNull();
+  });
+
   it.each([['98000 00001', '+919800000001'], ['+91 98000-00001', '+919800000001'], ['09800000001', '+919800000001'], ['919800000001', '+919800000001'], ['+1 555 010 0123', '+15550100123']])('%s', (typed, full) =>
     expect(fullNumber(typed)).toBe(full),
   );

@@ -38,11 +38,13 @@ OVER = {
 }
 # Never called, whatever the settings say: this service speaks to caregivers, not to the emergency services.
 EMERGENCY = {"100", "101", "102", "103", "104", "108", "112", "911", "999", "1090", "1091", "1098"}
+# UP-112's own numbers for SMS and WhatsApp look like ordinary mobile numbers. See packages/shared/src/delivery/regions.ts.
+LONG_EMERGENCY = ("7233000100", "7570000100")
 
 
 def callable_number(phone: str, allowed: tuple[str, ...]) -> bool:
     digits = "".join(c for c in phone if c.isdigit())
-    if len(digits) < 8 or digits in EMERGENCY or any(digits.endswith(e) and len(digits) <= 5 for e in EMERGENCY):
+    if len(digits) < 8 or digits.endswith(LONG_EMERGENCY) or digits in EMERGENCY or any(digits.endswith(e) and len(digits) <= 5 for e in EMERGENCY):
         return False
     return any(digits == "".join(c for c in a if c.isdigit()) for a in allowed)
 

@@ -2,7 +2,7 @@ import { space } from '@awaz/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { sendByHand } from '../../lib/sms';
-import { useApp, type Reached } from '../../state/AppState';
+import { useApp, useNumberName, type Reached } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Sheet, Text } from '../../ui';
 import { PracticeStrip } from './Flow';
@@ -13,10 +13,12 @@ type Letter = Reached & { text: string };
 /** One button for each person, which opens the phone's own messages. `onSent` is called when it really went. */
 export function HandLetters({ letters, onSent }: { letters: Letter[]; onSent: (letter: Letter) => void }) {
   const { t } = useLocale();
+  const { settings } = useApp();
+  const number = useNumberName();
   const [asking, setAsking] = useState<Letter | null>(null);
 
   const open = async (letter: Letter) => {
-    const result = await sendByHand(letter.to, letter.text).catch(() => 'cancelled' as const);
+    const result = await sendByHand(letter.to, letter.name, settings.region, letter.text).catch(() => 'cancelled' as const);
     if (result === 'sent') onSent(letter);
     // Android does not say, so the person does.
     if (result === 'unknown') setAsking(letter);
@@ -46,7 +48,7 @@ export function HandLetters({ letters, onSent }: { letters: Letter[]; onSent: (l
     <Button
       key={letter.to}
       icon="message-text-outline"
-      label={t('sending.yourselfTo', { name: letter.name ?? t('home.simulatedNumber') })}
+      label={t('sending.yourselfTo', { name: letter.name ?? number })}
       onPress={() => open(letter)}
     />
   ));

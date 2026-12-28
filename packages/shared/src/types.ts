@@ -12,6 +12,7 @@ export type Candidate = { phraseId: PhraseId; confidence: number };
 
 export type Channel = 'sms112' | 'caregiverCall' | 'caregiverSms' | 'incidentPage' | 'call112';
 
+/** For a message `delivered` means that it left this phone; for a call, that somebody answered. See `statusKey`. */
 export type ChannelAttempt = {
   channel: Channel;
   status: 'queued' | 'sending' | 'delivered' | 'retrying' | 'failed';
@@ -20,6 +21,10 @@ export type ChannelAttempt = {
   pretend?: boolean;
   /** It went, but the phone never confirmed it. */
   unsure?: boolean;
+  /** The other phone has confirmed that the message is there. */
+  arrived?: boolean;
+  /** The phone rang them, and nobody is known to have answered. */
+  rang?: boolean;
   /** Who it is about, when that is not simply the first contact. */
   name?: string;
 };

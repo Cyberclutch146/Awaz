@@ -177,6 +177,10 @@ export function Conversation({ incident, as }: { incident: Incident; as: "dispat
   );
 }
 
+/** "Sent" for a message, "answered" for a call, "opened" for the page: none of them says more than is known. */
+const eventKey = (kind: TimelineEvent["kind"], channel?: TimelineEvent["channel"]): StringKey =>
+  kind !== "delivered" ? `event.${kind}` : channel === "caregiverCall" ? "event.answered" : channel === "incidentPage" ? "event.page" : "event.delivered";
+
 export function useEventText() {
   const { t } = useLang();
   return (first: string, { kind, channel, name, pretend }: TimelineEvent) =>
@@ -184,7 +188,7 @@ export function useEventText() {
       ? t(pretend ? "event.goingPretend" : "event.goingName", { name })
       : pretend && channel
         ? `${t(`channel.${channel}`, { number: t("home.simulatedNumber"), name: name ?? first })}: ${t("status.pretend")}`
-      : t(`event.${kind}`, channel && { channel: t(`channel.${channel}`, { number: t("home.simulatedNumber"), name: name ?? first }) });
+      : t(eventKey(kind, channel), channel && { channel: t(`channel.${channel}`, { number: t("home.simulatedNumber"), name: name ?? first }) });
 }
 
 export function Timeline({ incident }: { incident: Incident }) {

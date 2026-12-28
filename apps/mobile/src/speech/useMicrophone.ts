@@ -11,9 +11,11 @@ type Options = {
   on: boolean;
   onPhrase: (samples: Float32Array, paused: boolean) => void;
   onPause?: (samples: Float32Array) => void;
+  /** How long the person may be silent within a phrase. */
+  pauseMs?: number;
 };
 
-export function useMicrophone({ on: wanted, onPhrase, onPause }: Options) {
+export function useMicrophone({ on: wanted, onPhrase, onPause, pauseMs }: Options) {
   // Behind another app the microphone is off, whatever the screen wants.
   const [front, setFront] = useState(true);
   useEffect(() => {
@@ -33,8 +35,8 @@ export function useMicrophone({ on: wanted, onPhrase, onPause }: Options) {
       onLevel: (v) => level.set(withTiming(v, { duration: 90 })),
       onPhrase: (samples, paused) => handlers.current.onPhrase(samples, paused),
       onPause: (samples) => handlers.current.onPause?.(samples),
-    });
-  }, [level]);
+    }, pauseMs);
+  }, [level, pauseMs]);
   // 16 kHz is all speech needs. A phone that cannot do that says so with each buffer.
   const { stream } = useAudioStream({
     sampleRate: RATE,

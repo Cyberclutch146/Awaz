@@ -47,6 +47,8 @@ type RowButtonProps = {
   detailTone?: Tone;
   detailIcon?: IconName;
   icon?: IconName;
+  /** Colours the icon, and makes it large, for a row that says how things stand. */
+  iconTone?: Tone;
   onPress: () => void;
   /** A switch instead of a way to another screen. */
   on?: boolean;
@@ -56,7 +58,7 @@ type RowButtonProps = {
 
 /** A row that opens something, or turns something on. */
 export function RowButton(props: RowButtonProps) {
-  const { label, detail, detailTone = 'secondary', detailIcon, icon, onPress, on, onWord } = props;
+  const { label, detail, detailTone = 'secondary', detailIcon, icon, iconTone, onPress, on, onWord } = props;
   const { colors } = useTheme();
   const isSwitch = on !== undefined;
   // With large text the words need the whole width, so the switch goes under them.
@@ -77,7 +79,7 @@ export function RowButton(props: RowButtonProps) {
         gap: space[12],
       }}
     >
-      {icon && !stacked && <Icon name={icon} />}
+      {icon && !stacked && <Icon name={icon} tone={iconTone} size={iconTone ? 40 : 24} />}
       <View style={{ ...(stacked ? { alignSelf: 'stretch' } : { flex: 1 }), gap: space[4] }}>
         <Text weight={600}>{label}</Text>
         {detail && (

@@ -1,9 +1,19 @@
-import { requireOptionalNativeModule } from 'expo';
+import { requireOptionalNativeModule, type NativeModule } from 'expo';
+
+type Events = { onSmsArrived: (report: { incident: string; to: string }) => void };
+
+declare class AwazNative extends NativeModule<Events> {
+  /** Resolves when every part has left the phone. Rejects when it did not, for example without a signal. */
+  sendSms(to: string, text: string, incident: string): Promise<void>;
+  /** Rings a contact and resolves when the call is over. An empty script says nothing aloud. */
+  ring(to: string, script: string, language: string): Promise<void>;
+  phoneState(): { sim: boolean; airplane: boolean; batteryFree: boolean };
+  /** Languages this phone can speak without internet, like "bn". */
+  offlineVoices(): Promise<string[]>;
+  openBatterySettings(): void;
+  /** What a real tap on the widget or the tile brings with it. */
+  startKey(): string;
+}
 
 /** Null in Expo Go and on iPhones. */
-export default requireOptionalNativeModule<{
-  /** Resolves when every part has left the phone. Rejects when it did not, for example without a signal. */
-  sendSms(to: string, text: string): Promise<void>;
-  /** Starts the call at once and switches to the speaker when it connects. */
-  placeCall(to: string): void;
-}>('AwazNative');
+export default requireOptionalNativeModule<AwazNative>('AwazNative');

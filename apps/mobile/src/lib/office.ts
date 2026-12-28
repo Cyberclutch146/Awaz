@@ -3,7 +3,7 @@ import { createApi, createOffice } from '@awaz/shared';
 import { API_URL } from './config';
 import { save } from './db';
 import { newToken } from './ids';
-import { sendSms } from './sms';
+import { onArrived, sendSms } from './sms';
 
 export const office = createOffice({
   api: API_URL ? createApi(API_URL) : null,
@@ -11,3 +11,5 @@ export const office = createOffice({
   ref: newToken,
   save: (packets) => save('packets', packets),
 });
+
+onArrived((incident, to) => office.arrived(incident, to));

@@ -1,5 +1,6 @@
 // Gets a report out by every way there is, and keeps trying. Knows nothing about React or the phone: those are passed in.
 import type { Channel, ChannelAttempt, Message, Report } from '../types';
+import { fullNumber } from './numbers';
 import { ApiError, follow, pause, type Api, type PhoneEvent, type RelayCall } from './api';
 
 /** Trying again will not help: no permission, no number, no way to send. */
@@ -19,6 +20,8 @@ export type Reader = {
   then: { kind: Kind; text: string }[];
   /** Tries that ended without a word from the phone. */
   unsure?: number;
+  /** Their phone has confirmed a message of this incident. */
+  arrived?: boolean;
 };
 type Kind = 'moved' | 'silent' | 'reply' | 'end';
 /** The text for one reader, in their language. */
@@ -36,12 +39,14 @@ export type Packet = {
   /** How many questions and offers of help the app has already been told about. */
   seen: { questions: number; helpers: number; closed: boolean };
   endedAt: number | null;
+  /** This phone took the calls over from the server. They are not started again after a restart. */
+  rungHere?: boolean;
 };
 
 export type Tools = {
   api: Api | null;
   /** Resolves once the message has left the phone. "pretend" when this build sends nothing. */
-  sms: (to: string, text: string) => Promise<'sent' | 'pretend'>;
+  sms: (to: string, text: string, incident: string) => Promise<'sent' | 'pretend'>;
   ref: () => string;
   save: (packets: Packet[]) => void;
 };
@@ -51,6 +56,8 @@ export type Ears = {
   onQuestion: (message: Message) => void;
   /** Somebody is on the way. The name is null when they did not say who. */
   onHelper: (helper: Helper) => void;
+  /** No server will ring the contacts, so this phone has to. Comes once, after every message has had its first try. */
+  onRing: (calls: RelayCall[]) => void;
   /** Someone with the link ended the incident on the live page. */
   onPageClosed: () => void;
   /** Everyone who got the message has now got its end as well. */
@@ -78,6 +85,10 @@ export function createOffice(tools: Tools) {
     private flying = new Set<Reader>();
     private online = false;
     private lost = false;
+    /** Readers whose first message has been tried at least once. */
+    private tried = new Set<Reader>();
+    /** There is no page yet and it has failed once, or there is one and its server calls nobody. */
+    private noRelay = false;
 
     constructor(readonly p: Packet, private ears: Ears | null) {}
 
@@ -87,10 +98,13 @@ export function createOffice(tools: Tools) {
       p.readers.forEach((reader, i) => this.owed(reader) && this.keep(`reader${i}`, () => this.write(reader), (s, wait) => this.showReader(reader, s, wait), () => this.owed(reader)));
       if (p.page === 'waiting' && tools.api) this.keep('page', () => this.makePage(tools.api!), (status, retryInSeconds) => {
         if (status === 'failed') p.page = 'cannot';
+        if (status === 'failed' || status === 'retrying') this.noRelay = true;
         this.tell({ channel: 'incidentPage', status, ...(retryInSeconds && { retryInSeconds }) });
+        this.ring();
       });
       this.flush();
       this.listen();
+      this.ring();
       this.settle();
     }
 
@@ -128,6 +142,13 @@ export function createOffice(tools: Tools) {
       this.go();
     }
 
+    arrived(to: string) {
+      const reader = this.p.readers.find((r) => (fullNumber(r.to) ?? r.to) === to);
+      if (!reader || reader.arrived) return;
+      reader.arrived = true;
+      if (reader.state === 'sent') this.showReader(reader, 'delivered');
+    }
+
     byHand(to: string) {
       const reader = this.p.readers.find((r) => r.to === to);
       if (!reader || reader.state === 'sent') return;
@@ -154,6 +175,21 @@ export function createOffice(tools: Tools) {
     }
 
     // ----
+
+    /** Hands the calls to this phone, unless a server has them or still may take them. Never to both. */
+    private ring() {
+      const { p } = this;
+      if (!this.ears || p.endedAt !== null || !p.calls.length) return;
+      if (p.page === 'made' && !this.noRelay) return;
+      if (p.page === 'waiting' && tools.api && !this.noRelay) return;
+      // A call can hold a message up, so every message goes first.
+      if (p.readers.some((r) => r.state === 'waiting' && !this.tried.has(r))) return;
+      const { calls } = p;
+      p.calls = [];
+      p.rungHere = true;
+      save();
+      this.ears.onRing(calls);
+    }
 
     private hurry() {
       this.nudge.abort();
@@ -229,12 +265,13 @@ export function createOffice(tools: Tools) {
         save();
       } finally {
         this.flying.delete(r);
+        this.tried.add(r);
       }
     }
 
     private async sms(r: Reader, text: string) {
       try {
-        const how = await tools.sms(r.to, text);
+        const how = await tools.sms(r.to, text, this.p.id);
         r.unsure = 0;
         return how;
       } catch (error) {
@@ -255,7 +292,7 @@ export function createOffice(tools: Tools) {
         }
       }
       if (reader.state === 'sent' && status !== 'delivered') return save();
-      const more = { ...(retryInSeconds && { retryInSeconds }), ...(reader.unsure && status === 'delivered' && { unsure: true }) };
+      const more = { ...(retryInSeconds && { retryInSeconds }), ...(reader.unsure && !reader.arrived && status === 'delivered' && { unsure: true }), ...(reader.arrived && status === 'delivered' && { arrived: true }) };
       if (reader.name === null) {
         const pretend = reader.state === 'pretend';
         if ((status === 'delivered' && !pretend) || status === 'failed') this.told('sms112', status);
@@ -268,7 +305,7 @@ export function createOffice(tools: Tools) {
       if (got.length) {
         const name = names(got);
         if (status === 'delivered') this.told('caregiverSms', 'delivered', name);
-        return this.tell({ channel: 'caregiverSms', status: 'delivered', name, ...(got.every((r) => r.unsure) && { unsure: true }) });
+        return this.tell({ channel: 'caregiverSms', status: 'delivered', name, ...(got.every((r) => r.arrived) ? { arrived: true } : got.every((r) => r.unsure && !r.arrived) && { unsure: true }) });
       }
       // Nor does one who was only pretended hide one who really did not get it.
       const open = all.filter((r) => r.state !== 'pretend');
@@ -292,6 +329,7 @@ export function createOffice(tools: Tools) {
       const { relay } = await api.create(p.id, p.key, p.report, p.calls).then((a) => a ?? { relay: false });
       p.page = 'made';
       this.online = true;
+      this.noRelay = !relay;
       if (relay && p.calls.length) this.tell({ channel: 'caregiverCall', status: 'queued', name: p.calls[0].name });
       this.flush();
       this.listen();
@@ -412,6 +450,8 @@ export function createOffice(tools: Tools) {
     reply: (id: string, text: string, words: Words): ReplyWent => running.get(id)?.reply(text, words) ?? 'none',
     silent: (id: string, text: string, words: Words) => running.get(id)?.silent(text, words),
     moved: (id: string, place: { lat: number; lon: number; accuracy_m: number | null }, first: Words, words: Words) => running.get(id)?.moved(place, first, words),
+    /** The network says that a message of this incident is on that phone. */
+    arrived: (id: string, to: string) => running.get(id)?.arrived(to),
     sentByHand: (id: string, to: string) => running.get(id)?.byHand(to),
     tryNow: (id: string) => running.get(id)?.tryNow(),
     end: (id: string, type: 'close' | 'falseAlarm', words: Words, now: number) => running.get(id)?.end(type, words, now),

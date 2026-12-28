@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/awaz_sos"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/awaz_sos_plate"
+  android:contentDescription="@string/awaz_sos_open"
+  android:gravity="center"
+  android:maxLines="1"
+  android:text="@string/awaz_sos"
+  android:textColor="@color/awaz_on_sos"
+  android:textSize="40sp"
+  android:textStyle="bold" />

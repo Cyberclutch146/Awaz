@@ -10,7 +10,7 @@ const rates = { slow: 0.75, normal: 1, fast: 1.25 };
 
 export function useSpeech() {
   const { locale } = useLocale();
-  const { settings } = useApp();
+  const { settings, quiet } = useApp();
   const [speaking, setSpeaking] = useState(false);
   const rate = rates[settings.rate];
 
@@ -24,11 +24,17 @@ export function useSpeech() {
     [locale, rate],
   );
 
+  /** What Awaz says without being asked to. Nothing, while it could give the person away. */
+  const say = useCallback((text: string) => {
+    if (quiet) Speech.stop();
+    else speak(text);
+  }, [quiet, speak]);
+
   useEffect(() => {
     return () => {
       Speech.stop();
     };
   }, []);
 
-  return { speak, speaking, stop: Speech.stop };
+  return { speak, say, speaking, stop: Speech.stop };
 }

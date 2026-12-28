@@ -1,10 +1,11 @@
-import { messageLines, onlyPretended, space, type Message, type PhraseId, type StringKey } from '@awaz/shared';
+import { messageLines, onlyPretended, progress, space, type Message, type PhraseId, type StringKey } from '@awaz/shared';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { firstName, useApp, usePracticeQuestions, waitingQuestion } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Card, Group, Icon, Row, Screen, Sheet, Text, Tile, TopBar, type IconName } from '../../ui';
 import { Channels, clock, FlowTop, PracticeStrip, StillThere } from './Flow';
+import { EmergencyCall, RingCard } from './Calls';
 import { MessageSign } from './Message';
 import { Headline } from './Sending';
 import { SpokenReply } from './SpokenReply';
@@ -44,7 +45,7 @@ export function Conversation({ messages }: { messages: Message[] }) {
 export function Active() {
   const { t, locale } = useLocale();
   const { machine, dispatch, contacts, practice, stillHere, reply, helpers } = useApp();
-  const { speak, stop } = useSpeech();
+  const { speak, say, stop } = useSpeech();
   const [ending, setEnding] = useState(false);
   const [details, setDetails] = useState(false);
   const [snack, setSnack] = useState<{ text: string; ok: boolean } | null>(null);
@@ -57,7 +58,7 @@ export function Active() {
   const asked = question ? machine.messages.filter((m) => m.from !== 'app').length : 0;
   useEffect(() => {
     if (!asked || !question) return;
-    speak(question);
+    say(question);
     AccessibilityInfo.announceForAccessibility(question);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
@@ -78,7 +79,7 @@ export function Active() {
   const coming = !helper ? '' : helper.name ? t(helper.pretend ? 'event.goingPretend' : 'event.goingName', { name: helper.name }) : t('event.acknowledged');
   useEffect(() => {
     if (!coming) return;
-    speak(coming);
+    say(coming);
     AccessibilityInfo.announceForAccessibility(coming);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [helpers.length]);
@@ -90,6 +91,10 @@ export function Active() {
     got('sms112') && t('active.smsDelivered'),
     got('caregiverCall') && t('active.called', { name: called ?? firstName(contacts) }),
   ].filter(Boolean).join('. ');
+
+  // Whoever asks or is on the way has answered.
+  const far = progress(machine.channels, helpers.some((h) => !h.pretend) || machine.messages.some((m) => m.from === 'dispatcher' || m.from === 'caregiver'));
+  const news = far === 'answered' ? 'answered' : far === 'arrived' ? 'arrived' : 'requested';
 
   return (
     <Screen
@@ -111,7 +116,7 @@ export function Active() {
         ) : undefined
       }
     >
-      <Headline icon={pretended ? 'test-tube' : 'check-circle'} tone={pretended ? 'info' : 'ok'} title={t(pretended ? 'sending.pretendTitle' : 'sending.requested')} hint={[clock(report.created_at), summary].filter(Boolean).join(' · ')} />
+      <Headline icon={pretended ? 'test-tube' : news === 'requested' ? 'check' : 'check-circle'} tone={pretended ? 'info' : 'ok'} title={t(pretended ? 'sending.pretendTitle' : `sending.${news}`)} hint={[clock(report.created_at), summary].filter(Boolean).join(' · ')} />
 
       {coming !== '' && (
         <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: space[12] }}>
@@ -123,6 +128,9 @@ export function Active() {
           </View>
         </View>
       )}
+
+      {!question && <RingCard />}
+      {!question && <EmergencyCall />}
 
       {question ? (
         <Card>

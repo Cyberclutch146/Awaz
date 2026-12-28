@@ -1,4 +1,4 @@
-import { onlyPretended, reachedSomeone, space } from '@awaz/shared';
+import { onlyPretended, progress, reachedSomeone, space } from '@awaz/shared';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
@@ -6,6 +6,7 @@ import { useApp } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Banner, Button, Group, Icon, Row, Screen, Sheet, StatusRow, Text, TopBar, type IconName, type Tone } from '../../ui';
 import { Channels, FlowTop, PracticeStrip } from './Flow';
+import { EmergencyCall, RingCard } from './Calls';
 import { MessageSign } from './Message';
 import { SendYourself } from './SendYourself';
 
@@ -67,7 +68,7 @@ function LocationRow() {
 
 export function Sending() {
   const { t } = useLocale();
-  const { machine, dispatch, practice, tryAgain } = useApp();
+  const { machine, dispatch, practice, tryAgain, helpers } = useApp();
   const [mistake, setMistake] = useState(false);
   const [yourself, setYourself] = useState(false);
 
@@ -75,7 +76,9 @@ export function Sending() {
   const pretended = !practice && onlyPretended(machine.channels);
   const page = machine.channels.find((c) => c.channel === 'incidentPage')?.status;
   const stuck = machine.state === 'retrying';
-  const title = t(pretended ? 'sending.pretendTitle' : delivered ? 'sending.requested' : stuck ? 'sending.trying' : 'sending.title');
+  const far = progress(machine.channels, helpers.some((h) => !h.pretend));
+  const news = far === 'answered' ? 'answered' : far === 'arrived' ? 'arrived' : 'requested';
+  const title = t(pretended ? 'sending.pretendTitle' : delivered ? `sending.${news}` : stuck ? 'sending.trying' : 'sending.title');
 
   useEffect(() => {
     if (delivered) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -102,11 +105,13 @@ export function Sending() {
       second={<Button variant="neutral" label={t('sending.mistake')} onPress={() => setMistake(true)} />}
     >
       <Headline
-        icon={pretended ? 'test-tube' : delivered ? 'check-circle' : stuck ? 'alert-circle' : 'arrow-up-circle-outline'}
+        icon={pretended ? 'test-tube' : delivered ? (news === 'requested' ? 'check' : 'check-circle') : stuck ? 'alert-circle' : 'arrow-up-circle-outline'}
         tone={pretended ? 'info' : delivered ? 'ok' : stuck ? 'warn' : 'info'}
         title={title}
-        hint={t(pretended ? 'sending.pretendHint' : delivered ? 'sending.requestedHint' : stuck ? 'sending.tryingHint' : 'sending.titleHint')}
+        hint={t(pretended ? 'sending.pretendHint' : delivered ? `sending.${news}Hint` : stuck ? 'sending.tryingHint' : 'sending.titleHint')}
       />
+      <RingCard />
+      <EmergencyCall big />
       <Channels list={machine.channels} onSendYourself={() => setYourself(true)} />
       <Group>
         <LocationRow />

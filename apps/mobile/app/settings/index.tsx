@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSpeech } from '../../src/screens/sos/useSpeech';
-import { useApp } from '../../src/state/AppState';
+import { REAL_112 } from '../../src/lib/config';
+import { useApp, useNumberName } from '../../src/state/AppState';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { Button, Choice, Group, Row, RowButton, Screen, Sheet, StatusRow, Text, TopBar } from '../../src/ui';
 
@@ -37,24 +38,46 @@ export default function Settings() {
   const { t, locale, setLocale } = useLocale();
   const { settings, setSettings, dispatch, person, contacts, history, deleteEverything, live, consent } = useApp();
   const { speak } = useSpeech();
-  const [sheet, setSheet] = useState<'language' | 'rate' | 'ask' | 'delete' | null>(null);
+  const number = useNumberName();
+  const [sheet, setSheet] = useState<'language' | 'rate' | 'ask' | 'pause' | 'delete' | null>(null);
   const close = () => setSheet(null);
   const word = (on: boolean) => t(on ? 'settings.on' : 'settings.off');
   const askLabel = { more: 'settings.askMore', normal: 'settings.askNormal', less: 'settings.askLess' } as const;
+  const pauseLabel = { short: 'settings.pauseShort', normal: 'settings.pauseNormal', long: 'settings.pauseLong' } as const;
 
   return (
     <Screen top={<TopBar title={t('home.settings')} />}>
       <Group title={t('settings.emergency')}>
+        <RowButton icon="clipboard-check-outline" label={t('ready.title')} onPress={() => router.push('/ready')} />
         <StatusRow
           icon="phone-outline"
-          name={t('home.simulatedNumber')}
-          status={t('settings.numberNote')}
+          name={number}
+          status={t(REAL_112 ? 'emergency.callHint' : 'settings.numberNote')}
           statusIcon="lock-outline"
           tone="secondary"
         />
         <RowButton
+          icon="phone-outgoing-outline"
+          label={t('settings.callContacts')}
+          detail={t('settings.callContactsBody')}
+          on={settings.callContacts}
+          onWord={word(settings.callContacts)}
+          onPress={() => setSettings({ ...settings, callContacts: !settings.callContacts })}
+        />
+        {settings.callContacts && (
+          <RowButton
+            icon="account-voice"
+            label={t('settings.sayInCall')}
+            detail={t('settings.sayInCallBody')}
+            on={settings.sayInCall}
+            onWord={word(settings.sayInCall)}
+            onPress={() => setSettings({ ...settings, sayInCall: !settings.sayInCall })}
+          />
+        )}
+        <RowButton
           icon="phone-in-talk-outline"
-          label={t('settings.callToo')}
+          label={t('settings.callToo', { number })}
+          detail={t('settings.callTooBody')}
           on={settings.callToo}
           onWord={word(settings.callToo)}
           onPress={() => setSettings({ ...settings, callToo: !settings.callToo })}
@@ -78,6 +101,15 @@ export default function Settings() {
       </Group>
 
       <Group title={t('settings.voice')}>
+        <RowButton
+          icon="volume-off"
+          label={t('settings.quiet')}
+          detail={t('settings.quietBody')}
+          on={settings.quiet}
+          onWord={word(settings.quiet)}
+          onPress={() => setSettings({ ...settings, quiet: !settings.quiet })}
+        />
+        <RowButton icon="timer-sand" label={t('settings.pause')} detail={t(pauseLabel[settings.pause])} onPress={() => setSheet('pause')} />
         <RowButton icon="speedometer" label={t('settings.rate')} detail={t(`settings.${settings.rate}`)} onPress={() => setSheet('rate')} />
         <RowButton icon="help-circle-outline" label={t('settings.threshold')} detail={t(askLabel[settings.ask])} onPress={() => setSheet('ask')} />
       </Group>
@@ -120,6 +152,14 @@ export default function Settings() {
           onChange={(rate) => setSettings({ ...settings, rate })}
         />
         <Button variant="neutral" icon="volume-high" label={t('settings.sample')} onPress={() => speak(t('settings.sampleText'))} />
+        <Button label={t('action.done')} onPress={close} />
+      </Sheet>
+      <Sheet visible={sheet === 'pause'} onClose={close} title={t('settings.pause')}>
+        <Choice
+          options={(['short', 'normal', 'long'] as const).map((value) => ({ value, label: t(pauseLabel[value]) }))}
+          value={settings.pause}
+          onChange={(pause) => setSettings({ ...settings, pause })}
+        />
         <Button label={t('action.done')} onPress={close} />
       </Sheet>
       <Sheet visible={sheet === 'ask'} onClose={close} title={t('settings.threshold')}>

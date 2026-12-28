@@ -152,7 +152,7 @@ def test_pressing_one_after_the_end_promises_nothing(make):
     assert "acknowledged" not in str(api.get(f"/v1/incidents/{id}").json()["timeline"])
 
 
-@pytest.mark.parametrize("number", ["112", "+91112", "91112", "100", "108", "0112", "", "911", "+91 112", "00112"])
+@pytest.mark.parametrize("number", ["112", "+91112", "91112", "100", "108", "0112", "", "911", "+91 112", "00112", "+917233000100", "07570000100"])
 def test_emergency_numbers_are_never_called_even_when_listed(number):
     assert not callable_number(number, (number,))
 

@@ -4,7 +4,7 @@ import { AccessibilityInfo, useWindowDimensions, View } from 'react-native';
 import { useMockLevel } from '../../dev/useMockLevel';
 import { forgetSaid, recognise, remember } from '../../speech/voice';
 import { useMicrophone } from '../../speech/useMicrophone';
-import { useApp, useVoiceReady } from '../../state/AppState';
+import { PAUSES, useApp, useVoiceReady } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Night, useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, Screen, Text, TopBar, VoiceHill } from '../../ui';
@@ -103,6 +103,7 @@ function Panel() {
   const guess = useRef<Promise<Result> | null>(null);
   const mic = useMicrophone({
     on: !scripted && voice && !awaitingPick,
+    pauseMs: PAUSES[settings.pause],
     // Starts in the pause after a phrase, so the answer is there when the pause has run out.
     onPause: (samples) => {
       guess.current = listenTo(samples);
@@ -167,7 +168,12 @@ function Panel() {
       }
       footer={
         <>
-          <Button label={t('action.done')} disabled={!chosen.length} onPress={() => dispatch({ type: 'DONE' })} />
+          {/* While it asks, the way out of the question has the place of Done, so it is never under the fold. */}
+          {phase === 'unsure' ? (
+            <Button variant="neutral" icon="close" label={t('listening.noneOfThese')} onPress={() => pick(null)} />
+          ) : (
+            <Button label={t('action.done')} disabled={!chosen.length} onPress={() => dispatch({ type: 'DONE' })} />
+          )}
           <View style={{ flexDirection: 'row', gap: space[12] }}>
             <Button grow variant="neutral" icon="image-multiple" label={t('listening.showPictures')} onPress={() => dispatch({ type: 'SHOW_GRID' })} />
             <Button grow variant="neutral" label={t('action.cancel')} onPress={cancel} />
@@ -203,9 +209,8 @@ function Panel() {
       {phase === 'unsure' && (
         <>
           {last!.slice(0, 3).map(({ phraseId }) => (
-            <Button key={phraseId} variant="neutral" size="emergency" label={t(`phrase.${phraseId}`)} onPress={() => pick(phraseId)} />
+            <Button key={phraseId} variant="neutral" size="emergency" picture={phraseId} label={t(`phrase.${phraseId}`)} onPress={() => pick(phraseId)} />
           ))}
-          <Button variant="neutral" icon="close" label={t('listening.noneOfThese')} onPress={() => pick(null)} />
         </>
       )}
       {/* "Show pictures", the other way out, is in the footer just below. */}

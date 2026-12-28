@@ -65,10 +65,10 @@ export const edge = { key: 4, slab: 8 } as const;
 
 export const size = {
   touchMin: 48,
-  actionEmergency: 96,
+  actionEmergency: 116,
   action: 64,
-  replyTile: 88,
-  gridTile: 104,
+  replyTile: 116,
+  gridTile: 116,
   edge: 20,
 } as const;
 

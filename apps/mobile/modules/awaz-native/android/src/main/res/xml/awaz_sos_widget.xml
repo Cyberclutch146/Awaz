@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/awaz_sos_open"
+  android:initialLayout="@layout/awaz_sos_widget"
+  android:minHeight="116dp"
+  android:minWidth="116dp"
+  android:minResizeHeight="60dp"
+  android:minResizeWidth="116dp"
+  android:previewLayout="@layout/awaz_sos_widget"
+  android:resizeMode="horizontal|vertical"
+  android:targetCellHeight="2"
+  android:targetCellWidth="2"
+  android:widgetCategory="home_screen" />

@@ -12,13 +12,23 @@ class AwazNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("AwazNative")
 
-    AsyncFunction("sendSms") { to: String, text: String, promise: Promise ->
-      SmsSender(context).send(to, text) { failure ->
+    Events("onSmsArrived")
+
+    AsyncFunction("sendSms") { to: String, text: String, incident: String, promise: Promise ->
+      SmsSender(context).send(to, text, { sendEvent("onSmsArrived", mapOf("incident" to incident, "to" to to)) }) { failure ->
         if (failure == null) promise.resolve(null)
         else promise.reject(CodedException(if (failure.code == SmsSender.TIMED_OUT) "ERR_SMS_NO_WORD" else "ERR_SMS_${failure.code}", failure.message, failure))
       }
     }
 
-    Function("placeCall") { to: String -> Dialer(context).call(to) }
+    // Resolves when the call is over. `script` is empty when nothing may be said aloud.
+    AsyncFunction("ring") { to: String, script: String, language: String, promise: Promise ->
+      Dialer(context).ring(to, script, language) { promise.resolve(null) }
+    }
+
+    Function("phoneState") { PhoneState(context).read() }
+    AsyncFunction("offlineVoices") { promise: Promise -> PhoneState(context).offlineVoices { promise.resolve(it) } }
+    Function("openBatterySettings") { PhoneState(context).openBatterySettings() }
+    Function("startKey") { StartLink.key(context) }
   }
 }

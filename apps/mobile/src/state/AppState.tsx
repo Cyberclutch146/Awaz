@@ -1,17 +1,18 @@
 // Everything the app knows. Kept on the phone, and loaded before the first screen is drawn.
 import {
-  deliveryPresets, eventsTo, fillReport, followUpText, fullNumber, incidentReducer, incidents, inIncident, initialMachine, phrases, t as translate, practiceQuestions, profile, relayScript, smsText,
+  createRinger, deliveryPresets, eventsTo, fillReport, followUpText, fullNumber, incidentReducer, incidents, inIncident, initialMachine, phrases, t as translate, practiceQuestions, profile, relayScript, smsText,
   type AloneAnswer, type ChannelAttempt, type DeliveryPresetId, type Fix, type IncidentEvent, type IncidentState, type Locale,
-  type Machine, type MedicalCard, type Message, type Ears, type FollowUp, type Helper, type PhraseId, type ReplyWent, type Report, type ScenarioId, type StringKey,
+  type Machine, type MedicalCard, type Message, type Ears, type FollowUp, type Helper, type PhraseId, type RegionId, type ReplyWent, type Report, type Ringing, type ScenarioId, type StringKey,
 } from '@awaz/shared';
 import { createContext, use, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { API_URL, CONNECTED, SIMULATED_112, WEB_URL } from '../lib/config';
+import { AppState } from 'react-native';
+import { API_URL, CONNECTED, REAL_112, SIMULATED_112, WEB_URL } from '../lib/config';
 import { load, save } from '../lib/db';
 import { newToken } from '../lib/ids';
 import { useLocation, worthTelling } from '../lib/location';
 import { office } from '../lib/office';
 import { usePermissions, type Allowance } from '../lib/permissions';
-import { callSimulated112, canSendByHand } from '../lib/sms';
+import { canSendByHand, openEmergencyCall, ring } from '../lib/sms';
 import { canRecognise, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment } from '../speech/voice';
 import { useLocale } from '../theme/LocaleProvider';
 import { useSilence } from './useSilence';
@@ -67,8 +68,19 @@ const pastFixtures: PastIncident[] = incidents
 
 const noConsent = { voice: false, health: false, location: false, sending: false };
 
+/** How long a silence ends a phrase. Slow speech stops and starts, so the usual one is long. */
+export const PAUSES = { short: 1100, normal: 2000, long: 3000 };
+
 export const defaultSettings = {
+  /** Opens the dialer with the emergency number after sending. */
   callToo: false,
+  /** Rings the contacts one after another. */
+  callContacts: true,
+  /** Reads the message out during those calls. */
+  sayInCall: true,
+  quiet: false,
+  pause: 'normal' as keyof typeof PAUSES,
+  region: null as RegionId | null,
   timer: false,
   timerSeconds: 60,
   rate: 'normal' as 'slow' | 'normal' | 'fast',
@@ -95,6 +107,19 @@ const example: Saved = {
 };
 const MAX_HISTORY = 50;
 const firstOf = (c: Contact) => c.name.trim().split(/\s+/)[0];
+/** Resolves when Awaz is what the person sees. */
+const onScreen = (signal: AbortSignal) =>
+  new Promise<void>((done) => {
+    if (AppState.currentState === 'active' || signal.aborted) return done();
+    const end = () => {
+      change.remove();
+      signal.removeEventListener('abort', end);
+      done();
+    };
+    const change = AppState.addEventListener('change', (state) => state === 'active' && end());
+    signal.addEventListener('abort', end);
+  });
+
 const secondsSince = (at: number) => Math.round((Date.now() - at) / 1000);
 
 /** The incident on screen, as it is kept in case the phone closes the app. */
@@ -106,7 +131,9 @@ const begin = () => {
   loadVoice();
   const saved = load<Partial<Saved>>('state');
   const isExample = __DEV__ && !saved;
-  return { isExample, state: { ...(isExample ? example : blank), ...saved }, running: load<Running>('incident') };
+  const state = { ...(isExample ? example : blank), ...saved };
+  // Settings kept by an older version lack the newer ones.
+  return { isExample, state: { ...state, settings: { ...defaultSettings, ...state.settings } }, running: load<Running>('incident') };
 };
 
 function useAppValue() {
@@ -198,12 +225,38 @@ function useAppValue() {
       url: API_URL && WEB_URL && id !== 'draft' ? `${WEB_URL}/i/${id}` : '',
     });
 
+  /** Nothing is said aloud unless a button asks for it: someone may be listening. */
+  const quiet = settings.quiet || machine.chosen.some((c) => c.phraseId === 'danger' || c.phraseId === 'thief');
+
   const words = useRef(t);
-  const callToo = useRef(settings.callToo);
+  /** For what happens later, outside of a render. */
+  const now = useRef({ settings, quiet, report: machine.report });
   useEffect(() => {
     words.current = t;
-    callToo.current = settings.callToo;
+    now.current = { settings, quiet, report: machine.report };
   });
+
+  // Calls from this phone's SIM, when no server makes them.
+  const [ringing, setRinging] = useState<Ringing | null>(null);
+  // The ref is read when a call starts, never while drawing.
+  // eslint-disable-next-line react-hooks/refs
+  const [ringer] = useState(() =>
+    createRinger({
+      call: (c) => {
+        const { settings: s, quiet: q, report: r } = now.current;
+        return ring(c.phone, s.sayInCall && !q && r ? relayScript(c.language as Locale, r, false) : '', `${c.language}-IN`);
+      },
+      front: onScreen,
+      show: setRinging,
+      tell: (attempt) => dispatch({ type: 'CHANNEL_UPDATE', attempt }),
+    }),
+  );
+  /** The phone's dialer opens with the number in it. Whether the person calls, and who answers, the phone does not say. */
+  const callEmergency = () =>
+    openEmergencyCall(now.current.settings.region).then(
+      (how) => dispatch({ type: 'CHANNEL_UPDATE', attempt: { channel: 'call112', status: 'sending', ...(how === 'pretend' && { pretend: true }) } }),
+      () => dispatch({ type: 'CHANNEL_UPDATE', attempt: { channel: 'call112', status: 'failed' } }),
+    );
   const [ears] = useState((): Ears => {
     let called = false;
     return {
@@ -211,16 +264,20 @@ function useAppValue() {
         dispatch({ type: 'CHANNEL_UPDATE', attempt });
         if (attempt.channel === 'sms112' && attempt.status === 'queued') called = false;
         // The call fills the screen, so the message goes first. If that is stuck, the call does not wait for it.
-        if (called || !callToo.current || attempt.channel !== 'sms112' || attempt.status === 'queued' || attempt.status === 'sending') return;
+        if (called || !now.current.settings.callToo || attempt.channel !== 'sms112' || attempt.status === 'queued' || attempt.status === 'sending') return;
         called = true;
-        callSimulated112().then(
-          // Only dialled: the phone does not say whether anyone answered.
-          (how) => dispatch({ type: 'CHANNEL_UPDATE', attempt: { channel: 'call112', status: 'sending', ...(how === 'pretend' && { pretend: true }) } }),
-          () => dispatch({ type: 'CHANNEL_UPDATE', attempt: { channel: 'call112', status: 'failed' } }),
-        );
+        callEmergency();
       },
-      onQuestion: (message) => dispatch({ type: 'QUESTION_RECEIVED', message }),
-      onHelper: (helper) => setHelpers((list) => (list.some((h) => h.name === helper.name) ? list : [...list, helper])),
+      onRing: (calls) => ringer.start(calls),
+      // Somebody has answered, so nobody else is rung.
+      onQuestion: (message) => {
+        ringer.end();
+        dispatch({ type: 'QUESTION_RECEIVED', message });
+      },
+      onHelper: (helper) => {
+        ringer.end();
+        setHelpers((list) => (list.some((h) => h.name === helper.name) ? list : [...list, helper]));
+      },
       onPageClosed: () =>
         dispatch({ type: 'REPLY', message: { from: 'app', text: words.current('active.pageClosed'), at: new Date().toISOString() } }),
       onAllTold: () => setAllTold(true),
@@ -233,7 +290,7 @@ function useAppValue() {
         id,
         key: newToken() + newToken(),
         report,
-        calls: contacts.map((c) => ({
+        calls: !settings.callContacts ? [] : contacts.map((c) => ({
           token: newToken(), name: firstOf(c).slice(0, 120), phone: fullNumber(c.phone) ?? '', language: c.language,
           script: relayScript(c.language, report).slice(0, 2000),
         })),
@@ -255,6 +312,7 @@ function useAppValue() {
     const id = real ? newToken() : null;
     const report = { ...draft(alone, id ?? undefined), user_confirmed: !byItself };
     dispatch({ type: byItself ? 'NO_RESPONSE_TIMEOUT' : 'SEND', report });
+    ringer.end();
     setHelpers([]);
     setByHand([]);
     setIncidentId(id);
@@ -272,7 +330,7 @@ function useAppValue() {
   /** Everyone who can still be written to from the phone's own messages. */
   const unsent = () =>
     (incidentId ? (office.packet(incidentId)?.readers ?? []) : [])
-      .filter((l) => (l.state === 'waiting' || l.state === 'cannot') && canSendByHand(l.to));
+      .filter((l) => (l.state === 'waiting' || l.state === 'cannot') && canSendByHand(l.to, l.name, settings.region));
   const sentByHand = ({ to, name }: Reached) => {
     if (incidentId) office.sentByHand(incidentId, to);
     setByHand((list) => [...list, { to, name }]);
@@ -330,6 +388,11 @@ function useAppValue() {
   // Goes on where the phone closed the app.
   useEffect(() => {
     office.resume(load('packets') ?? [], live ? incidentId : null, ears, Date.now());
+    // The calls this phone was making ended with the app. They can be started again with one press.
+    const call = machine.channels.find((c) => c.channel === 'caregiverCall');
+    if (live && incidentId && office.packet(incidentId)?.rungHere && (call?.status === 'queued' || call?.status === 'sending')) {
+      dispatch({ type: 'CHANNEL_UPDATE', attempt: { ...call, status: 'failed', rang: true } });
+    }
     // Once, at the start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -337,6 +400,7 @@ function useAppValue() {
   // Tells the end to everyone who was told the beginning.
   const over = machine.state === 'closed' ? 'close' : machine.state === 'falseAlarm' ? 'falseAlarm' : null;
   useEffect(() => {
+    if (over) ringer.end();
     if (!over || !machine.report || practice) return;
     const { channels, messages, state, report } = machine;
     // Now and not at Done, or closing the app on the last screen would lose it.
@@ -389,6 +453,7 @@ function useAppValue() {
     setContacts([]);
     setMedical(noMedical);
     setConsent(noConsent);
+    ringer.end();
     office.halt();
     eraseEverything();
     setExample(false);
@@ -403,6 +468,7 @@ function useAppValue() {
     machine, dispatch, onboarded, setOnboarded, person, setPerson, contacts, setContacts, medical, setMedical,
     consent, setConsent, allowed, askFor: permissions.ask, enrolment, scripted, settings, setSettings, history, setHistory,
     practice, setPractice, practiceResult, draft, fake, setFake, fix, improving: found.improving, helpers, allTold, reply, unsent, sentByHand,
+    quiet, ringing, ringer, callEmergency, isExample,
     farewell, live, until, unsentYet, note, stillHere, start, send, tryAgain, finish, deleteEverything,
   };
 }
@@ -452,4 +518,10 @@ export function usePracticeQuestions(t: (key: StringKey) => string) {
     // `ask` changes with every render of the locale provider; only a new question should restart the wait.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due, asked]);
+}
+
+/** What the emergency number is called on screen. Only a release may say 112. */
+export function useNumberName() {
+  const { t } = useLocale();
+  return REAL_112 ? '112' : t('home.simulatedNumber');
 }

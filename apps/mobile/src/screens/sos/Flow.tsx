@@ -1,7 +1,7 @@
 // What every screen of the emergency flow shares: the practice strip, times and channel names.
-import type { Channel, ChannelAttempt } from '@awaz/shared';
+import { statusKey, type Channel, type ChannelAttempt } from '@awaz/shared';
 import { useEffect, useState, type ReactNode } from 'react';
-import { firstName, useApp } from '../../state/AppState';
+import { firstName, useApp, useNumberName } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Banner, Group, StatusRow, type IconName, type Tone } from '../../ui';
 
@@ -76,19 +76,24 @@ const ORDER: Channel[] = ['sms112', 'caregiverCall', 'caregiverSms', 'incidentPa
 export function Channels({ list, onSendYourself, title }: { list: ChannelAttempt[]; onSendYourself?: () => void; title?: string }) {
   const { t } = useLocale();
   const { contacts, practice } = useApp();
+  const number = useNumberName();
   return (
     <Group title={title}>
       {list
         // No one to call yet: say nothing about calling.
         .filter((c) => contacts.length > 0 || !c.channel.startsWith('caregiver'))
         .sort((a, b) => ORDER.indexOf(a.channel) - ORDER.indexOf(b.channel))
-        .map(({ channel, status, retryInSeconds, name, pretend, unsure }) => (
+        .map((attempt) => {
+          const { channel, status, retryInSeconds, name, pretend, arrived, rang } = attempt;
+          // One tick for "it left", a full one for "it is there" and "they answered".
+          const left = status === 'delivered' && !arrived && (channel === 'sms112' || channel === 'caregiverSms');
+          return (
           <StatusRow
             key={channel}
             icon={channelIcon[channel]}
-            name={t(`channel.${channel}`, { number: t('home.simulatedNumber'), name: name ?? firstName(contacts) })}
-            status={practice ? t('sending.practice') : pretend ? t('status.pretend') : unsure ? t('status.unsure') : channel === 'call112' && status === 'sending' ? t('status.calling') : t(`status.${status}`, { seconds: retryInSeconds ?? 5 })}
-            statusIcon={practice ? 'school-outline' : pretend ? 'test-tube' : statusLook[status].icon}
+            name={t(`channel.${channel}`, { number, name: name ?? firstName(contacts) })}
+            status={practice ? t('sending.practice') : t(statusKey(attempt), { seconds: retryInSeconds ?? 5 })}
+            statusIcon={practice ? 'school-outline' : pretend ? 'test-tube' : left ? 'check' : rang ? 'phone-missed' : statusLook[status].icon}
             tone={practice || pretend ? 'secondary' : statusLook[status].tone}
             action={
               onSendYourself && (channel === 'sms112' || channel === 'caregiverSms') && (status === 'failed' || status === 'retrying')
@@ -96,7 +101,8 @@ export function Channels({ list, onSendYourself, title }: { list: ChannelAttempt
                 : undefined
             }
           />
-        ))}
+          );
+        })}
     </Group>
   );
 }

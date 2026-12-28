@@ -155,9 +155,10 @@ describe('text messages', () => {
   });
   test('the message to the emergency number', () => {
     expect(smsText('en', make(['chest_pain', 'alone']))).toMatchInlineSnapshot(`
-      "EMERGENCY. Sent by an assistive app for a person with a speech disability.
+      "EMERGENCY: Ambulance needed.
       Arun Mukherjee, 58M. Medical emergency: chest pain. The person is alone. Breathing: Unknown.
       Location: 22.4989,88.3185 +/-12m. Home: 14/2 Diamond Harbour Rd, Behala
+      Sent by an assistive app for a person with a speech disability. Please text back.
       Medical: previous stroke, hypertension, blood thinner, B+
       Live details: https://awaz.invalid/i/kkkkkkkkkkkkkkkkkkkkkk"
     `);

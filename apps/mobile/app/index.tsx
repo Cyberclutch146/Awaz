@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { DevPanel } from '../src/dev/DevPanel';
 import { StillThere } from '../src/screens/sos/Flow';
-import { useApp, useVoiceReady } from '../src/state/AppState';
+import { useReadiness } from '../src/lib/phone';
+import { useApp, useNumberName, useVoiceReady } from '../src/state/AppState';
 import { useLocale } from '../src/theme/LocaleProvider';
-import { Banner, Button, Group, Icon, Row, Screen, SlabHill, Text, useLargeText } from '../src/ui';
+import { Banner, Button, Group, RowButton, Screen, SlabHill, Text, useLargeText } from '../src/ui';
 
 export default function Home() {
   const router = useRouter();
@@ -14,7 +15,10 @@ export default function Home() {
   const { live, onboarded, allowed, start } = useApp();
   const voice = useVoiceReady();
   const largeText = useLargeText();
-  const number = t('home.simulatedNumber');
+  const number = useNumberName();
+  const { wrong } = useReadiness((path) => router.push(path));
+  // Without recordings SOS opens the pictures, which works. That is not a fault to be shown here.
+  const faults = wrong.filter((c) => c.key !== 'phrases');
 
   const sos = (pictures: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
@@ -37,21 +41,17 @@ export default function Home() {
     />
   ) : null;
 
-  const ready = onboarded && voice && allowed.location === 'yes';
+  const ready = voice && allowed.location === 'yes';
 
   const readiness = (
     <Group>
-      <Row>
-        <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: space[12] }}>
-          <Icon name={ready ? 'check-circle' : 'image-multiple'} tone={ready ? 'ok' : 'primary'} size={40} />
-          <View style={{ flex: 1 }}>
-            <Text weight={700}>{ready ? t('home.ready') : t('home.usePictures')}</Text>
-            <Text role="body" tone="secondary">
-              {t(ready ? 'home.readyDetail' : 'home.notReadyDetail', { number })}
-            </Text>
-          </View>
-        </View>
-      </Row>
+      <RowButton
+        icon={faults.length ? 'alert-circle' : ready ? 'check-circle' : 'image-multiple'}
+        iconTone={faults.length ? 'warn' : ready ? 'ok' : 'primary'}
+        label={faults.length ? t('ready.count', { count: faults.length }) : ready ? t('home.ready') : t('home.usePictures')}
+        detail={faults.length ? faults.map((c) => t(c.name)).join(', ') : t(ready ? 'home.readyDetail' : 'home.notReadyDetail', { number })}
+        onPress={() => router.push('/ready')}
+      />
     </Group>
   );
 

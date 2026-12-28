@@ -1,4 +1,5 @@
 // Which phone numbers this version may ever contact.
+import { LONG_EMERGENCY } from './regions';
 
 /** +919800000001 from "98000 00001", "098000-00001" or "+91 98000 00001". Null for anything that is not a full number. */
 export function fullNumber(typed: string): string | null {
@@ -12,10 +13,11 @@ export function fullNumber(typed: string): string | null {
 
 /**
  * Null means: do not contact. Emergency and other short numbers never pass, in any build, because none of them is a
- * full number. Reaching the real 112 needs an agreement with its operator and a change here, on purpose (D32).
+ * full number; the few that look like one are listed. Reaching the real 112 needs an agreement with its operator and a
+ * change here, on purpose (D32).
  */
 export function mayContact(typed: string, allowed: readonly string[] | 'anyone'): string | null {
   const number = fullNumber(typed);
-  if (!number) return null;
+  if (!number || (LONG_EMERGENCY as readonly string[]).includes(number)) return null;
   return allowed === 'anyone' || allowed.some((a) => fullNumber(a) === number) ? number : null;
 }

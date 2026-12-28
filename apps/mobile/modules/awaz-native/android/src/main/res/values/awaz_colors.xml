@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From color.light in packages/shared/src/tokens.ts. -->
+<resources>
+  <color name="awaz_sos">#CE1B35</color>
+  <color name="awaz_sos_pressed">#A81229</color>
+  <color name="awaz_on_sos">#FFFFFF</color>
+</resources>

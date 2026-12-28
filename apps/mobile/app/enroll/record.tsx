@@ -6,6 +6,7 @@ import { AccessibilityInfo, useWindowDimensions, View } from 'react-native';
 import { play, stopPlaying } from '../../src/speech/playback';
 import { useMicrophone } from '../../src/speech/useMicrophone';
 import { addTake, checkPhrase, dropPhrase, TAKES, useEnrolment } from '../../src/speech/voice';
+import { PAUSES, useApp } from '../../src/state/AppState';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { Night, useTheme } from '../../src/theme/ThemeProvider';
 import { Button, Icon, Screen, Text, TopBar, VoiceHill } from '../../src/ui';
@@ -34,6 +35,7 @@ function Takes({ n }: { n: number }) {
 function Recorder() {
   const router = useRouter();
   const { t } = useLocale();
+  const { settings } = useApp();
   const enrolment = useEnrolment();
   const { height } = useWindowDimensions();
   const id = (useLocalSearchParams<{ phrase?: string }>().phrase ?? phrases[0].id) as PhraseId;
@@ -68,7 +70,7 @@ function Recorder() {
     addTake(phrase.id, take);
     if (takes + 1 === TAKES) checkPhrase(phrase.id);
   };
-  const mic = useMicrophone({ on: recording, onPhrase: got });
+  const mic = useMicrophone({ on: recording, onPhrase: got, pauseMs: PAUSES[settings.pause] });
   const noMic = mic.state === 'refused' || mic.state === 'broken';
   const stop = () => {
     // Nothing that stood out from the room was heard: say so.

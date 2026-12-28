@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useMicrophone } from '../../speech/useMicrophone';
 import { canRecognise, recognise } from '../../speech/voice';
-import { useApp } from '../../state/AppState';
+import { PAUSES, useApp } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Text } from '../../ui';
 
@@ -12,11 +12,12 @@ const replies: Partial<Record<string, StringKey>> = { yes: 'reply.yes', no: 'rep
 
 export function SpokenReply({ onReply, onOk }: { onReply: (key: StringKey) => void; onOk: () => void }) {
   const { t } = useLocale();
-  const { enrolment, scripted } = useApp();
+  const { enrolment, scripted, settings } = useApp();
   const [on, setOn] = useState(false);
   const [missed, setMissed] = useState(false);
   const mic = useMicrophone({
     on,
+    pauseMs: PAUSES[settings.pause],
     onPhrase: async (samples) => {
       setOn(false);
       const take = makeTake(samples);

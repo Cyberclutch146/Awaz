@@ -3,7 +3,7 @@ import { deliveryPresets } from './fixtures/channels';
 import { eventsTo, play as playSteps } from './fixtures/jump';
 import { makeReport } from './fixtures/incidents';
 import { scenarios } from './fixtures/scenarios';
-import { incidentReducer, inIncident, initialMachine, type IncidentEvent, type Machine } from './machine';
+import { incidentReducer, inIncident, initialMachine, progress, statusKey, type IncidentEvent, type Machine } from './machine';
 
 const report = makeReport('test', '12:00:00', []);
 const message = { from: 'dispatcher' as const, text: 'Are you there?', at: report.created_at };
@@ -67,8 +67,22 @@ test('an unsure result waits for a pick', () => {
   expect(run([{ type: 'PICK', phraseId: 'fire' }, { type: 'DONE' }], unsure).state).toBe('confirming');
 });
 
-test('three unclear utterances move on, and a fourth is ignored', () => {
-  const after = run([{ type: 'SOS_PRESSED' }, ...heard('unknownAfterThree')]);
+test('after two unclear utterances the pictures open, by themselves', () => {
+  const [one, two, three] = heard('unknownAfterThree');
+  const after = run([{ type: 'SOS_PRESSED' }, one, two]);
+  expect(after).toMatchObject({ state: 'grid', chosen: [] });
+  expect(run([three], after)).toBe(after);
+  // "None of these" twice comes to the same.
+  const unsure = heard('unsure')[0];
+  const none: IncidentEvent = { type: 'PICK', phraseId: null };
+  expect(run([{ type: 'SOS_PRESSED' }, unsure, none, unsure, none]).state).toBe('grid');
+  // Something understood already: then the person goes on speaking.
+  expect(run([{ type: 'SOS_PRESSED' }, heard('clear')[0], one]).state).toBe('listening');
+});
+
+test('whoever goes back to speaking has one more try, and a fourth utterance is ignored', () => {
+  const [one, two, three] = heard('unknownAfterThree');
+  const after = run([{ type: 'SOS_PRESSED' }, one, two, { type: 'CHANGE' }, three]);
   expect(after).toMatchObject({ state: 'confirming', chosen: [] });
   const full: Machine = { ...after, state: 'listening' };
   expect(run([heard('clear')[0]], full)).toBe(full);
@@ -80,6 +94,21 @@ test('the picture grid adds pictures, keeps heard phrases, and can drop one', ()
   expect(ids(run([{ type: 'ICON_CHOSEN', phraseIds: ['fell'] }], grid))).toEqual(['chest_pain', 'alone', 'fell']);
   const dropped = run([{ type: 'ICON_CHOSEN', phraseIds: ['fell'], removed: ['chest_pain'] }], grid);
   expect(ids(dropped)).toEqual(['alone', 'fell']);
+});
+
+test('no row and no headline claims more than is known', () => {
+  const sms = { channel: 'sms112', status: 'delivered' } as const;
+  expect(statusKey(sms)).toBe('status.left');
+  expect(statusKey({ ...sms, arrived: true })).toBe('status.arrived');
+  expect(statusKey({ ...sms, pretend: true })).toBe('status.pretend');
+  expect(statusKey({ channel: 'caregiverCall', status: 'failed', rang: true })).toBe('status.rang');
+  expect(statusKey({ channel: 'call112', status: 'sending' })).toBe('status.dialled');
+  expect(progress([])).toBe('none');
+  expect(progress([sms])).toBe('left');
+  expect(progress([{ ...sms, arrived: true }])).toBe('arrived');
+  expect(progress([{ channel: 'caregiverCall', status: 'failed', rang: true }])).toBe('none');
+  expect(progress([sms, { channel: 'caregiverCall', status: 'delivered' }])).toBe('answered');
+  expect(progress([{ channel: 'caregiverCall', status: 'delivered', pretend: true }])).not.toBe('answered');
 });
 
 // Walks every reachable state (messages ignored) and tries every event in it.

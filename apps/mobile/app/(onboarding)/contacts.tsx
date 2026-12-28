@@ -1,4 +1,4 @@
-import { fullNumber, locales, type Locale } from '@awaz/shared';
+import { locales, mayContact, type Locale } from '@awaz/shared';
 import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { MAX_CONTACTS, useApp, type Contact } from '../../src/state/AppState';
@@ -19,7 +19,7 @@ export default function Contacts() {
   };
   const nameError = draft?.name.trim() ? undefined : t('profile.nameError');
   // Found out now, and not in an emergency.
-  const phoneError = draft && fullNumber(draft.phone) ? undefined : t('contacts.phoneError');
+  const phoneError = draft && mayContact(draft.phone, 'anyone') ? undefined : t('contacts.phoneError');
 
   const save = () => {
     setChecked(true);

@@ -4,4 +4,29 @@
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
   <!-- A tablet without a SIM can still use everything else. -->
   <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+
+  <application>
+    <receiver android:name=".SosWidget" android:exported="false" android:label="@string/awaz_sos_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/awaz_sos_widget" />
+    </receiver>
+    <service
+      android:name=".SosTile"
+      android:exported="true"
+      android:icon="@drawable/awaz_sos_tile"
+      android:label="@string/awaz_sos_label"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+  </application>
 </manifest>

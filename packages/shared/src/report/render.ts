@@ -71,7 +71,7 @@ export function profileLines(locale: Locale, report: Report): string[] {
 }
 
 /** Sent with every message (FR-44). */
-export const sentByLine = (locale: Locale) => `${words[locale].sentBy}${words[locale].end}`;
+export const sentByLine = (locale: Locale) => `${words[locale].sentBy}${words[locale].end} ${words[locale].textBack}${words[locale].end}`;
 
 // An emergency number gets English, which every control room reads and which costs a third of the parts.
 const PARTS = { gsm: 3, other: 5 };
@@ -115,9 +115,10 @@ function smsAt(locale: Locale, report: Report, size: Size) {
   // With no position the address is all there is, so it is never given up.
   const address = location.address_hint && cut(spell(location.address_hint), size.address || (known ? 0 : 40));
   return [
-    `${w.emergency}${w.end} ${sentByLine(locale)}`,
+    `${w.emergency}: ${w.needed[report.emergency.category]}${w.end}`,
     `${[cut(spell(person.name), size.name) || w.person, about].filter(Boolean).join(', ')}${w.end} ${[...shown, ...unknown].map((l) => l.text).join(' ')}${more > 0 ? ` +${more} ${w.more}${w.end}` : ''}`,
     `${w.location}: ${place(locale, report)}${address && (size.address || !known) ? `${w.end} ${w.home}: ${address}` : ''}`,
+    sentByLine(locale),
     ...(facts.length ? [`${w.medical}: ${size.facts ? facts.slice(0, size.facts).join(', ') + (facts.length > size.facts ? ` +${facts.length - size.facts}` : '') : w.seePage}`] : []),
     ...(report.incident_url ? [`${w.live}: ${report.incident_url}`] : []),
   ].join('\n');
@@ -149,11 +150,14 @@ export function followUpText(locale: Locale, kind: FollowUp, report: Report): st
   return locale === 'en' ? toGsm7(full) : full;
 }
 
-/** What a caregiver hears when the phone rings (PRD Appendix B). It does not say an SMS arrived anywhere. */
-export function relayScript(locale: Locale, report: Report): string {
+/**
+ * What a caregiver hears when the phone rings (PRD Appendix B). It does not say an SMS arrived anywhere.
+ * `keys`: only the server's calls can hear a key being pressed.
+ */
+export function relayScript(locale: Locale, report: Report, keys = true): string {
   const w = words[locale];
   const name = named(locale, report);
   const where = report.location.address_hint ? ` ${w.home}: ${report.location.address_hint}${w.end}` : '';
   const said = messageLines(locale, report).map((l) => l.text).join(' ');
-  return `${fillIn(w.alert, name)} ${fillIn(w.reported, name)}: ${said}${where} ${w.press}`;
+  return `${fillIn(w.alert, name)} ${w.needed[report.emergency.category]}${w.end} ${fillIn(w.reported, name)}: ${said}${where} ${fillIn(w.cannotSpeak, name)}${keys ? ` ${w.press}` : ''}`;
 }

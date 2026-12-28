@@ -14,14 +14,14 @@ export function Confirm() {
   const voice = useVoiceReady();
   const [alone, setAlone] = useState<AloneAnswer | null>(null);
   const [marked, setMarked] = useMark();
-  const { speak, speaking } = useSpeech();
+  const { speak, say, speaking } = useSpeech();
 
   const report = draft(alone ?? 'unknown');
   const lines = messageLines(locale, report);
   const spoken = lines.map((l) => l.text).join(' ');
 
   // Read out when the screen opens, and again when an answer changes the words.
-  useEffect(() => speak(spoken), [spoken, speak]);
+  useEffect(() => say(spoken), [spoken, say]);
 
   // Starts again where the phrases came from: with no voice set up, that is the pictures.
   const change = () => {

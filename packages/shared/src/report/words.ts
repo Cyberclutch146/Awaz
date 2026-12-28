@@ -51,7 +51,7 @@ export const cantSpeak = {
 
 export const words = {
   en: {
-    emergency: 'EMERGENCY', falseAlarm: 'FALSE ALARM', sentBy: 'Sent by an assistive app for a person with a speech disability',
+    emergency: 'EMERGENCY', falseAlarm: 'FALSE ALARM', sentBy: 'Sent by an assistive app for a person with a speech disability', textBack: 'Please text back',
     person: 'A person', reported: '{name} reported',
     male: 'male', female: 'female', m: 'M', f: 'F',
     home: 'Home', location: 'Location', medical: 'Medical', blood: 'Blood group', notes: 'Notes', live: 'Live details', unknown: 'Unknown', more: 'more',
@@ -59,10 +59,12 @@ export const words = {
     ignore: '{name} is not in danger. Please ignore the earlier message.', ok: '{name} says they are OK now.',
     silent: '{name} is not responding.', moved: 'Better location for {name}',
     alert: 'This is an emergency alert from the Awaz app for {name}.',
+    needed: { medical: 'Ambulance needed', fire: 'Fire brigade needed', crime: 'Police needed', accident: 'Police and ambulance needed', other: 'Help needed', unknown: 'Help needed' },
+    cannotSpeak: '{name} cannot speak clearly. Please send a text message.',
     press: 'Press 1 if you are going to help. Press 2 to hear this again.',
   },
   bn: {
-    emergency: 'জরুরি অবস্থা', falseAlarm: 'ভুল সতর্কতা', sentBy: 'বাক্-প্রতিবন্ধকতা আছে এমন একজন ব্যক্তির জন্য একটি সহায়ক অ্যাপ থেকে পাঠানো হয়েছে',
+    emergency: 'জরুরি অবস্থা', falseAlarm: 'ভুল সতর্কতা', sentBy: 'বাক্-প্রতিবন্ধী ব্যক্তির সহায়ক অ্যাপ থেকে', textBack: 'মেসেজে উত্তর দিন',
     person: 'একজন ব্যক্তি', reported: '{name} জানিয়েছেন',
     male: 'পুরুষ', female: 'মহিলা', m: 'পুরুষ', f: 'মহিলা',
     home: 'বাড়ি', location: 'অবস্থান', medical: 'চিকিৎসা তথ্য', blood: 'রক্তের গ্রুপ', notes: 'নোট', live: 'লাইভ তথ্য', unknown: 'অজানা', more: 'আরও',
@@ -70,10 +72,12 @@ export const words = {
     ignore: '{name} বিপদে নেই। আগের বার্তাটি উপেক্ষা করুন।', ok: '{name} জানিয়েছেন এখন ঠিক আছেন।',
     silent: '{name} সাড়া দিচ্ছেন না।', moved: '{name}-এর আরও সঠিক অবস্থান',
     alert: 'এটি {name}-এর জন্য Awaz অ্যাপ থেকে একটি জরুরি বার্তা।',
+    needed: { medical: 'অ্যাম্বুলেন্স দরকার', fire: 'দমকল দরকার', crime: 'পুলিশ দরকার', accident: 'পুলিশ ও অ্যাম্বুলেন্স দরকার', other: 'সাহায্য দরকার', unknown: 'সাহায্য দরকার' },
+    cannotSpeak: '{name} স্পষ্ট করে কথা বলতে পারেন না। দয়া করে মেসেজ পাঠান।',
     press: 'সাহায্য করতে গেলে ১ টিপুন। আবার শুনতে ২ টিপুন।',
   },
   hi: {
-    emergency: 'आपातकाल', falseAlarm: 'गलत चेतावनी', sentBy: 'बोलने में अक्षमता वाले व्यक्ति के लिए एक सहायक ऐप से भेजा गया',
+    emergency: 'आपातकाल', falseAlarm: 'गलत चेतावनी', sentBy: 'बोलने में अक्षम व्यक्ति के सहायक ऐप से', textBack: 'मैसेज से जवाब दें',
     person: 'एक व्यक्ति', reported: '{name} ने बताया',
     male: 'पुरुष', female: 'महिला', m: 'पुरुष', f: 'महिला',
     home: 'घर', location: 'स्थान', medical: 'मेडिकल', blood: 'ब्लड ग्रुप', notes: 'नोट', live: 'लाइव जानकारी', unknown: 'अज्ञात', more: 'और',
@@ -81,6 +85,8 @@ export const words = {
     ignore: '{name} खतरे में नहीं हैं। पिछले संदेश पर ध्यान न दें।', ok: '{name} ने बताया कि वे अब ठीक हैं।',
     silent: '{name} जवाब नहीं दे रहे हैं।', moved: '{name} का ज़्यादा सही स्थान',
     alert: 'यह {name} के लिए Awaz ऐप से एक आपातकालीन संदेश है।',
+    needed: { medical: 'एम्बुलेंस चाहिए', fire: 'दमकल चाहिए', crime: 'पुलिस चाहिए', accident: 'पुलिस और एम्बुलेंस चाहिए', other: 'मदद चाहिए', unknown: 'मदद चाहिए' },
+    cannotSpeak: '{name} को साफ़ बोलने में दिक्कत है। कृपया मैसेज भेजें।',
     press: 'अगर आप मदद के लिए जा रहे हैं तो 1 दबाएँ। दोबारा सुनने के लिए 2 दबाएँ।',
   },
 };
