@@ -37,7 +37,7 @@ export type Packet = {
   page: 'none' | 'waiting' | 'made' | 'cannot';
   outbox: PhoneEvent[];
   /** How many questions and offers of help the app has already been told about. */
-  seen: { questions: number; helpers: number; closed: boolean };
+  seen: { questions: number; helpers: number; closed: boolean; taken?: string };
   endedAt: number | null;
   /** This phone took the calls over from the server. They are not started again after a restart. */
   rungHere?: boolean;
@@ -56,6 +56,8 @@ export type Ears = {
   onQuestion: (message: Message) => void;
   /** Somebody is on the way. The name is null when they did not say who. */
   onHelper: (helper: Helper) => void;
+  /** A dispatcher has the report in hand. */
+  onTaken: () => void;
   /** No server will ring the contacts, so this phone has to. Comes once, after every message has had its first try. */
   onRing: (calls: RelayCall[]) => void;
   /** Someone with the link ended the incident on the live page. */
@@ -89,6 +91,8 @@ export function createOffice(tools: Tools) {
     private tried = new Set<Reader>();
     /** There is no page yet and it has failed once, or there is one and its server calls nobody. */
     private noRelay = false;
+    /** The contacts the server wrote to, because this phone could not. */
+    private byServer: ChannelAttempt | null = null;
 
     constructor(readonly p: Packet, private ears: Ears | null) {}
 
@@ -307,6 +311,10 @@ export function createOffice(tools: Tools) {
         if (status === 'delivered') this.told('caregiverSms', 'delivered', name);
         return this.tell({ channel: 'caregiverSms', status: 'delivered', name, ...(got.every((r) => r.arrived) ? { arrived: true } : got.every((r) => r.unsure && !r.arrived) && { unsure: true }) });
       }
+      if (this.byServer) {
+        if (status === 'failed') this.told('caregiverSms', 'failed');
+        return this.tell(this.byServer);
+      }
       // Nor does one who was only pretended hide one who really did not get it.
       const open = all.filter((r) => r.state !== 'pretend');
       if (!open.length) return this.tell({ channel: 'caregiverSms', status: 'delivered', name: names(all), pretend: true });
@@ -373,7 +381,7 @@ export function createOffice(tools: Tools) {
       const stop = new AbortController();
       const end = () => stop.abort();
       this.stop.signal.addEventListener('abort', end);
-      follow((after, signal) => api.read(p.id, after, signal), {
+      follow((after, signal) => api.read(p.id, after, signal, p.key), {
         signal: stop.signal,
         onTrouble: (trouble) => {
           this.online = trouble === null;
@@ -383,6 +391,15 @@ export function createOffice(tools: Tools) {
           if (p.endedAt !== null || !this.ears) return end();
           const call = page.channels.find((c) => c.channel === 'caregiverCall');
           if (call) this.ears.onChannel(call);
+          const written = page.channels.find((c) => c.channel === 'caregiverSms' && c.server);
+          if (written && !p.readers.some((r) => r.name !== null && (r.state === 'sent' || r.state === 'hand' || r.state === 'pretend'))) {
+            this.byServer = written;
+            this.ears.onChannel(written);
+          }
+          if (page.takenBy && page.takenBy !== p.seen.taken) {
+            p.seen.taken = page.takenBy;
+            this.ears.onTaken();
+          }
           const questions = page.messages.filter((m) => m.from === 'dispatcher' || m.from === 'caregiver');
           const helpers = page.timeline.filter((e) => e.kind === 'acknowledged');
           const fresh = questions.slice(p.seen.questions);

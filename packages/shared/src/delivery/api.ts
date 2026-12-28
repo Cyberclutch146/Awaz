@@ -10,7 +10,7 @@ export type PhoneEvent = { ref: string } & (
   | { type: 'location'; lat: number; lon: number; accuracy_m: number | null }
   | { type: 'close' | 'falseAlarm' }
 );
-export type RelayCall = { token: string; name: string; phone: string; language: string; script: string };
+export type RelayCall = { token: string; name: string; phone: string; language: string; script: string; /** For the server to send when the phone cannot. */ texts?: { first: string; ok: string; falseAlarm: string } };
 
 /** `offline` and `busy` may work a moment later; the others will not. */
 export type Trouble = 'offline' | 'busy' | 'missing' | 'expired' | 'over' | 'refused';
@@ -68,14 +68,21 @@ export function createApi(base: string, fetcher: typeof fetch = (...a) => fetch(
       call<{ version: number; relay: boolean }>('/v1/incidents', { body: { id, key, report, calls } }),
     events: (id: string, key: string, events: PhoneEvent[]) =>
       call<{ version: number; status: Incident['status'] }>(`/v1/incidents/${id}/events`, { body: { events }, secret: key }),
-    /** Null when nothing changed. */
-    read: (id: string, after: number, signal?: AbortSignal) =>
-      call<LiveIncident>(`/v1/incidents/${id}${after < 0 ? '' : waiting(after)}`, { signal, ...patient }),
+    /** Everything about it, gone from the server. */
+    erase: (id: string, key: string) => call(`/v1/incidents/${id}/erase`, { body: {}, secret: key }),
+    /** Null when nothing changed. With the phone's `key` the others see that the phone is there and what it has read. */
+    read: (id: string, after: number, signal?: AbortSignal, key?: string) =>
+      call<LiveIncident>(`/v1/incidents/${id}${after < 0 ? '' : waiting(after)}`, { signal, secret: key, ...patient }),
     ask: (id: string, text: string, ref: string) => call(`/v1/incidents/${id}/questions`, { body: { text, ref } }),
-    going: (id: string) => call(`/v1/incidents/${id}/going`, { body: {} }),
+    /** `ref` stays the same for one browser. */
+    going: (id: string, name: string, ref: string) => call<{ helper: string }>(`/v1/incidents/${id}/going`, { body: { name, ref } }),
     close: (id: string) => call(`/v1/incidents/${id}/close`, { body: {} }),
     queue: (secret: string, after: number, signal?: AbortSignal) =>
       call<{ version: number; incidents: LiveIncident[] }>(`/v1/dispatch${after < 0 ? '' : waiting(after)}`, { secret, signal, ...patient }),
+    signIn: (name: string, password: string) => call<{ token: string; name: string }>('/v1/dispatch/session', { body: { name, password } }),
+    signOut: (secret: string) => call('/v1/dispatch/session/end', { body: {}, secret }),
+    take: (secret: string, id: string) => call(`/v1/dispatch/${id}/take`, { body: {}, secret }),
+    dispatcherClose: (secret: string, id: string, falseAlarm: boolean) => call(`/v1/dispatch/${id}/close`, { body: { falseAlarm }, secret }),
     dispatcherAsk: (secret: string, id: string, text: string, ref: string) =>
       call(`/v1/dispatch/${id}/questions`, { body: { text, ref }, secret }),
   };

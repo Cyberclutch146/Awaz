@@ -6,9 +6,9 @@ import { LangSwitch, useLang } from "../state/Lang";
 import { LiveIncidentStore } from "../state/LiveStore";
 import { API_URL, clock, useStore } from "../state/Store";
 import { CaregiverLoading } from "./Loading";
-import { Button, Card, HillStill, Icon, Mono, RowItem, Rows, SectionTitle } from "./index";
+import { Button, Card, Field, HillStill, Icon, Mono, RowItem, Rows, SectionTitle } from "./index";
 import { IncidentMap } from "./IncidentMap";
-import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, Timeline, TopLine } from "./Report";
+import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, PhoneQuiet, Timeline, TopLine } from "./Report";
 
 const Page = ({ children }: { children: React.ReactNode }) => {
   return (
@@ -47,7 +47,8 @@ function Found({ token }: { token: string }) {
 
 function IncidentPage({ incident }: { incident: Incident }) {
   const { t, locale } = useLang();
-  const { now, acknowledge, close } = useStore();
+  const { now, acknowledge, close, me } = useStore();
+  const [myName, setMyName] = useState("");
   const [marked, setMarked] = useState<PhraseId | null>(null);
   const [calling, setCalling] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -57,9 +58,9 @@ function IncidentPage({ incident }: { incident: Incident }) {
   const { lines, ids, profile, sentBy } = messageOf(incident, locale);
   const name = firstNameOf(incident);
   const over = status === "closed" || status === "falseAlarm";
-  // Without a name it was pressed here. Someone who pressed 1 on the phone has a name and their own line.
-  const going = incident.timeline.findLast((e) => e.kind === "acknowledged" && !e.name);
-  const others = incident.timeline.filter((e) => e.kind === "acknowledged" && e.name);
+  const helpers = incident.timeline.filter((e) => e.kind === "acknowledged");
+  const going = helpers.find((e) => me && e.helper === me);
+  const others = helpers.filter((e) => e !== going);
   const minutes = Math.max(0, Math.floor((now - Date.parse(report.created_at)) / 60_000));
   const { conditions, medications, allergies, blood_group, notes } = report.medical;
 
@@ -84,6 +85,7 @@ function IncidentPage({ incident }: { incident: Incident }) {
         {over && <p className="text-large">{t(status === "closed" ? "web.wasClosed" : "web.wasFalse", { name })}</p>}
       </header>
 
+      <PhoneQuiet incident={incident} />
       <MessageSign big lines={lines} ids={ids} marked={marked} />
 
       {!over && (
@@ -105,10 +107,10 @@ function IncidentPage({ incident }: { incident: Incident }) {
               </Button>
             </Card>
           )}
-          {others.map((e) => (
-            <p key={e.at} role="status" className="flex min-h-14 items-center gap-3 text-large font-semibold">
+          {others.map((e, i) => (
+            <p key={i} role="status" className="flex min-h-14 items-center gap-3 text-large font-semibold">
               <Icon path={mdiCheckCircle} className="text-ok" />
-              {t(e.pretend ? "event.goingPretend" : "event.goingName", { name: e.name! })}
+              {e.name ? t(e.pretend ? "event.goingPretend" : "event.goingName", { name: e.name }) : t("event.acknowledged")}
             </p>
           ))}
           {going ? (
@@ -117,9 +119,12 @@ function IncidentPage({ incident }: { incident: Incident }) {
               {t("web.youGoing", { time: clock(going.at) })}
             </p>
           ) : (
-            <Button variant="neutral" icon={mdiWalk} onClick={() => attempt(acknowledge(incident.id))}>
-              {t("web.going")}
-            </Button>
+            <>
+              <Button variant="neutral" icon={mdiWalk} onClick={() => attempt(acknowledge(incident.id, myName.trim()))}>
+                {t("web.going")}
+              </Button>
+              <Field id="my-name" label={t("web.yourName")} value={myName} maxLength={60} autoComplete="given-name" onChange={(e) => setMyName(e.target.value)} />
+            </>
           )}
           {unsent && <NotSent />}
         </div>

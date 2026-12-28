@@ -6,9 +6,11 @@ import { stamp, StoreContext, type Store } from "./Store";
 
 type Action =
   | { type: "message"; id: string; message: Message }
-  | { type: "acknowledge"; id: string; at: string }
-  | { type: "close"; id: string; at: string };
+  | { type: "acknowledge"; id: string; at: string; name: string }
+  | { type: "take"; id: string; at: string }
+  | { type: "close"; id: string; at: string; falseAlarm: boolean };
 
+const ME = "me";
 const log = (i: Incident, event: TimelineEvent): Incident => ({ ...i, timeline: [...i.timeline, event] });
 
 export function reducer(all: Incident[], action: Action): Incident[] {
@@ -19,8 +21,10 @@ export function reducer(all: Incident[], action: Action): Incident[] {
       const kind = message.from === "user" ? "reply" : "question";
       return log({ ...i, messages: [...i.messages, message] }, { at: message.at, kind });
     }
-    if (action.type === "acknowledge") return log(i, { at: action.at, kind: "acknowledged" });
-    return log({ ...i, status: "closed" }, { at: action.at, kind: "closed" });
+    if (action.type === "acknowledge") return log(i, { at: action.at, kind: "acknowledged", helper: ME, ...(action.name && { name: action.name }) });
+    if (action.type === "take") return i.takenBy ? i : log({ ...i, takenBy: "Asha" }, { at: action.at, kind: "taken", name: "Asha" });
+    const end = action.falseAlarm ? "falseAlarm" : "closed";
+    return log({ ...i, status: end }, { at: action.at, kind: end });
   });
 }
 
@@ -60,12 +64,17 @@ export function MockStore({ children, initial = incidents }: { children: ReactNo
         trouble: null,
         now,
         ask,
-        acknowledge: async (id) => {
-          dispatch({ type: "acknowledge", id, at: at() });
+        me: ME,
+        acknowledge: async (id, name) => {
+          dispatch({ type: "acknowledge", id, name, at: at() });
           return true;
         },
-        close: async (id) => {
-          dispatch({ type: "close", id, at: at() });
+        take: async (id) => {
+          dispatch({ type: "take", id, at: at() });
+          return true;
+        },
+        close: async (id, falseAlarm = false) => {
+          dispatch({ type: "close", id, falseAlarm, at: at() });
           return true;
         },
       }}

@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "evaluate": "tsx ../../ml/tier1/evaluate.ts",
-    "gen": "node scripts/gen-report-type.mjs"
+    "gen": "node scripts/gen-report-type.mjs",
+    "test:live": "node scripts/live.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

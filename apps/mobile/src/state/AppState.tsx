@@ -11,6 +11,7 @@ import { load, save } from '../lib/db';
 import { newToken } from '../lib/ids';
 import { useLocation, worthTelling } from '../lib/location';
 import { office } from '../lib/office';
+import { erasePages, finishErasing, pagesToErase, rememberPage } from '../lib/pages';
 import { usePermissions, type Allowance } from '../lib/permissions';
 import { canSendByHand, inCall, openEmergencyCall, ring } from '../lib/sms';
 import { canRecognise, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment } from '../speech/voice';
@@ -128,6 +129,7 @@ const onScreen = (signal: AbortSignal) =>
     signal.addEventListener('abort', end);
   });
 
+const noFacts = (): Report['medical'] => ({ shared: false, conditions: [], medications: [], allergies: [], blood_group: '', notes: '' });
 const secondsSince = (at: number) => Math.round((Date.now() - at) / 1000);
 
 /** The incident on screen, as it is kept in case the phone closes the app. */
@@ -286,21 +288,26 @@ function useAppValue() {
         ringer.end();
         setHelpers((list) => (list.some((h) => h.name === helper.name) ? list : [...list, helper]));
       },
+      onTaken: () => dispatch({ type: 'REPLY', message: { from: 'app', text: words.current('active.taken'), at: new Date().toISOString() } }),
       onPageClosed: () =>
         dispatch({ type: 'REPLY', message: { from: 'app', text: words.current('active.pageClosed'), at: new Date().toISOString() } }),
       onAllTold: () => setAllTold(true),
     };
   });
 
-  const post = (id: string, report: Report) =>
+  const post = (id: string, report: Report) => {
+    const key = newToken() + newToken();
+    if (API_URL) rememberPage(id, key);
     office.send(
       {
         id,
-        key: newToken() + newToken(),
+        key,
         report,
         calls: !settings.callContacts ? [] : contacts.map((c) => ({
           token: newToken(), name: firstOf(c).slice(0, 120), phone: fullNumber(c.phone) ?? '', language: c.language,
           script: relayScript(c.language, report).slice(0, 2000),
+          // If this phone cannot write to them. Without the medical card: it would pass through a phone company (D54).
+          texts: { first: smsText(c.language, { ...report, medical: noFacts() }).slice(0, 1600), ok: followUpText(c.language, 'ok', report), falseAlarm: followUpText(c.language, 'falseAlarm', report) },
         })),
         readers: [
           // A release sends nothing there by itself. It offers a message by hand, where the state takes them.
@@ -316,6 +323,7 @@ function useAppValue() {
       },
       ears,
     );
+  };
 
   /** `byItself`: nobody pressed Send, the time ran out (D13). */
   const send = (alone: AloneAnswer, byItself = false) => {
@@ -398,6 +406,7 @@ function useAppValue() {
 
   // Goes on where the phone closed the app.
   useEffect(() => {
+    finishErasing();
     office.resume(load('packets') ?? [], live ? incidentId : null, ears, Date.now());
     // The calls this phone was making ended with the app. They can be started again with one press.
     const call = machine.channels.find((c) => c.channel === 'caregiverCall');
@@ -466,7 +475,9 @@ function useAppValue() {
     setConsent(noConsent);
     ringer.end();
     office.halt();
+    const pages = pagesToErase();
     eraseEverything();
+    erasePages(pages);
     setExample(false);
     setHistory([]);
     setSettings(defaultSettings);

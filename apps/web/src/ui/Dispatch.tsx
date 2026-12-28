@@ -3,11 +3,11 @@ import type { Incident, PhraseId, PictureId, Report, StringKey } from "@awaz/sha
 import { mdiAlertCircle, mdiCheckCircle, mdiCloseCircle, mdiInformationOutline, mdiWifiOff } from "@mdi/js";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { LangSwitch, useLang } from "../state/Lang";
-import { LiveQueueStore } from "../state/LiveStore";
+import { LiveQueueStore, signIn } from "../state/LiveStore";
 import { API_URL, clock, useStore } from "../state/Store";
 import { Button, Field, HillStill, Icon, Mono, Pictogram } from "./index";
 import { IncidentMap } from "./IncidentMap";
-import { Conversation, Coordinates, Fact, HeardStrip, messageOf, MessageSign, Timeline } from "./Report";
+import { Conversation, Coordinates, Fact, firstNameOf, HeardStrip, messageOf, MessageSign, NotSent, PhoneQuiet, Timeline } from "./Report";
 
 const picture: Record<Report["emergency"]["category"], PictureId> = {
   medical: "chest_pain", fire: "fire", crime: "police", accident: "accident", other: "help", unknown: "help",
@@ -20,24 +20,35 @@ const look: Record<Incident["status"], { icon: string; tone: string }> = {
   falseAlarm: { icon: mdiCloseCircle, tone: "text-secondary" },
 };
 
-/** The key stays in this tab's memory: closing it, or loading it again, locks the console. */
+/** The session stays in this tab's memory: closing it, or loading it again, asks for the password again. */
 export function DispatchConsole() {
   const { t } = useLang();
   const [secret, setSecret] = useState("");
-  const [typed, setTyped] = useState("");
-  const [wrong, setWrong] = useState(false);
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState<StringKey | null>(null);
   const refused = useCallback(() => {
     setSecret("");
-    setWrong(true);
+    setWrong("dispatch.wrong");
   }, []);
   if (!API_URL) return <Console />;
   if (secret) {
     return (
-      <LiveQueueStore secret={secret} onRefused={refused}>
+      <LiveQueueStore secret={secret} onRefused={refused} onSignOut={() => setSecret("")}>
         <Console />
       </LiveQueueStore>
     );
   }
+  const submit = async () => {
+    setBusy(true);
+    setWrong(null);
+    const answer = await signIn(name.trim(), password);
+    setBusy(false);
+    setPassword("");
+    if ("secret" in answer) setSecret(answer.secret);
+    else setWrong(answer.trouble === "refused" ? "dispatch.wrong" : answer.trouble === "busy" ? "dispatch.tooOften" : "web.offline");
+  };
   return (
     <main className="mx-auto flex max-w-[420px] flex-col gap-4 p-5">
       <LangSwitch />
@@ -46,26 +57,72 @@ export function DispatchConsole() {
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          setSecret(typed.trim());
+          submit();
         }}
       >
-        <Field id="key" type="password" autoComplete="off" label={t("dispatch.key")} value={typed} aria-describedby={wrong ? "wrong" : undefined} onChange={(e) => setTyped(e.target.value)} />
+        <Field id="name" autoComplete="username" label={t("dispatch.name")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        <Field id="password" type="password" autoComplete="current-password" label={t("dispatch.password")} value={password} aria-describedby={wrong ? "wrong" : undefined} onChange={(e) => setPassword(e.target.value)} />
         {wrong && (
           <p id="wrong" role="alert" className="font-semibold text-warn">
-            {t("dispatch.wrongKey")}
+            {t(wrong)}
           </p>
         )}
-        <Button type="submit" disabled={!typed.trim()}>
-          {t("dispatch.open")}
+        <Button type="submit" disabled={busy || !name.trim() || !password}>
+          {t("dispatch.signIn")}
         </Button>
       </form>
     </main>
   );
 }
 
+/** What a dispatcher does with an incident. Ending it takes a second press. */
+function Deal({ incident }: { incident: Incident }) {
+  const { t } = useLang();
+  const { take, close } = useStore();
+  const [closing, setClosing] = useState(false);
+  const [unsent, setUnsent] = useState(false);
+  const attempt = async (work?: Promise<boolean>) => setUnsent(!(await work));
+  if (incident.status === "closed" || incident.status === "falseAlarm") return null;
+  return (
+    <section className="flex flex-col gap-3">
+      {closing ? (
+        <>
+          <h2 className="text-large font-bold">{t("web.closeTitle", { name: firstNameOf(incident) })}</h2>
+          <Button onClick={() => setClosing(false)}>{t("web.closeNo")}</Button>
+          <div className="flex gap-3">
+            <Button variant="neutral" className="flex-1" onClick={() => attempt(close(incident.id))}>
+              {t("web.closeYes")}
+            </Button>
+            <Button variant="neutral" className="flex-1" onClick={() => attempt(close(incident.id, true))}>
+              {t("dispatch.falseAlarm")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="flex items-center gap-3">
+          {incident.takenBy ? (
+            <p role="status" className="flex flex-1 items-center gap-2 font-semibold">
+              <Icon path={mdiCheckCircle} className="text-ok" />
+              {t("dispatch.takenBy", { name: incident.takenBy })}
+            </p>
+          ) : (
+            <Button className="flex-1" onClick={() => attempt(take?.(incident.id))}>
+              {t("dispatch.take")}
+            </Button>
+          )}
+          <Button variant="neutral" onClick={() => setClosing(true)}>
+            {t("dispatch.close")}
+          </Button>
+        </div>
+      )}
+      {unsent && <NotSent />}
+    </section>
+  );
+}
+
 function Console() {
   const { t } = useLang();
-  const { incidents, demo, trouble } = useStore();
+  const { incidents, demo, trouble, signOut } = useStore();
   const queue = [...incidents].sort((a, b) => Date.parse(b.report.created_at) - Date.parse(a.report.created_at));
   const [picked, setSelected] = useState<string>();
   // A new incident never takes the screen away from the one being read.
@@ -97,6 +154,11 @@ function Console() {
             {trouble ? t("web.offline") : demo ? t("web.demo") : t("web.testNumber", { number: t("home.simulatedNumber") })}
           </p>
           <LangSwitch />
+          {signOut && (
+            <button type="button" className="min-h-12 px-3 font-semibold underline underline-offset-4" onClick={signOut}>
+              {t("dispatch.signOut")}
+            </button>
+          )}
         </header>
         <div className="grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)_400px]">
           <nav aria-label={t("dispatch.queue")} className="overflow-y-auto p-3" onKeyDown={onKeyDown}>
@@ -129,7 +191,7 @@ function Console() {
                     <span>{i.report.person.name}</span>
                     <span className={`flex items-center gap-1 font-semibold whitespace-nowrap ${look[i.status].tone}`}>
                       <Icon path={look[i.status].icon} size={16} />
-                      {t(`web.${i.status}`)}
+                      {i.takenBy && i.status === "active" ? t("dispatch.takenBy", { name: i.takenBy }) : t(`web.${i.status}`)}
                     </span>
                   </span>
                 </span>
@@ -139,6 +201,7 @@ function Console() {
           {current && <ReportPanel key={current.id} incident={current} />}
           {current && (
             <aside className="flex flex-col gap-6 overflow-y-auto p-5">
+              <Deal key={`deal ${current.id}`} incident={current} />
               <Conversation key={current.id} incident={current} as="dispatcher" />
               <Timeline incident={current} />
             </aside>
@@ -173,9 +236,10 @@ function ReportPanel({ incident }: { incident: Incident }) {
 
   return (
     <main className="flex flex-col gap-5 overflow-y-auto border-x-2 border-hairline p-5">
+      <PhoneQuiet incident={incident} />
       <MessageSign lines={lines} ids={ids} marked={marked} />
       <HeardStrip incident={incident} marked={marked} onMark={setMarked} />
-      <dl className="overflow-hidden rounded-card bg-surface">
+      <dl className="shrink-0 overflow-hidden rounded-card bg-surface">
         {fields.map(([key, value]) => (
           <div key={key} className="flex min-h-9 items-center border-b-2 border-bg px-4 py-1 last:border-b-0">
             <dt className="w-36 shrink-0 text-muted">{t(key)}</dt>

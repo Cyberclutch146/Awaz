@@ -22,8 +22,14 @@ export type Store = {
   now: number;
   /** Each says whether it got through. */
   ask: (id: string, text: string, from: "dispatcher" | "caregiver") => Promise<boolean>;
-  acknowledge: (id: string) => Promise<boolean>;
-  close: (id: string) => Promise<boolean>;
+  /** "I'm going to help", with a name if one was given. */
+  acknowledge: (id: string, name: string) => Promise<boolean>;
+  /** Which of the helpers in the timeline is this browser. */
+  me?: string;
+  close: (id: string, falseAlarm?: boolean) => Promise<boolean>;
+  /** Only for a dispatcher. */
+  take?: (id: string) => Promise<boolean>;
+  signOut?: () => void;
 };
 export const StoreContext = createContext<Store | null>(null);
 

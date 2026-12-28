@@ -3,7 +3,7 @@
 import {
   hasPicture, messageLines, phraseIds, profileLines, sentByLine, type Incident, type Locale, type MessageLine, type PhraseId, type StringKey, type TimelineEvent,
 } from "@awaz/shared";
-import { mdiAlertCircle, mdiCheck, mdiGestureTap, mdiHelpCircleOutline, mdiInformationOutline, mdiWifiOff } from "@mdi/js";
+import { mdiAlertCircle, mdiCheck, mdiGestureTap, mdiHelpCircleOutline, mdiInformationOutline, mdiPhoneOff, mdiWifiOff } from "@mdi/js";
 import { useId, useState } from "react";
 import { useLang } from "../state/Lang";
 import { clock, useStore } from "../state/Store";
@@ -21,6 +21,18 @@ export function TopLine() {
   const { demo, trouble } = useStore();
   if (trouble === "offline" || trouble === "busy") return <Banner icon={mdiWifiOff}>{t("web.offline")}</Banner>;
   return <Banner icon={mdiInformationOutline}>{demo ? t("web.demo") : t("web.testNumber", { number: t("home.simulatedNumber") })}</Banner>;
+}
+
+/** The other end has gone quiet. That can be a call or no signal, so it says both. */
+export function PhoneQuiet({ incident }: { incident: Incident }) {
+  const { t } = useLang();
+  if (!incident.phoneQuietSince) return null;
+  return (
+    <p role="status" className="flex items-center gap-3 rounded-card bg-surface p-4 font-semibold text-warn">
+      <Icon path={mdiPhoneOff} className="shrink-0" />
+      {t("web.phoneQuiet", { time: clock(incident.phoneQuietSince) })}
+    </p>
+  );
 }
 
 export function NotSent() {
@@ -104,7 +116,7 @@ const suggested: StringKey[] = ["question.conscious", "question.breathing", "que
 
 export function Conversation({ incident, as }: { incident: Incident; as: "dispatcher" | "caregiver" }) {
   const { t } = useLang();
-  const { ask, now } = useStore();
+  const { ask, now, demo } = useStore();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [unsent, setUnsent] = useState(false);
@@ -146,7 +158,7 @@ export function Conversation({ incident, as }: { incident: Incident; as: "dispat
           ))}
           {waiting && (
             <RowItem>
-              <p className="font-semibold text-info">{t("web.waiting")}</p>
+              <p className="font-semibold text-info">{t(demo ? "web.waiting" : last.received ? "web.received" : "web.notReceived")}</p>
             </RowItem>
           )}
         </Rows>
@@ -184,7 +196,9 @@ const eventKey = (kind: TimelineEvent["kind"], channel?: TimelineEvent["channel"
 export function useEventText() {
   const { t } = useLang();
   return (first: string, { kind, channel, name, pretend }: TimelineEvent) =>
-    kind === "acknowledged" && name
+    kind === "taken"
+      ? t("event.taken", { name: name ?? "" })
+      : kind === "acknowledged" && name
       ? t(pretend ? "event.goingPretend" : "event.goingName", { name })
       : pretend && channel
         ? `${t(`channel.${channel}`, { number: t("home.simulatedNumber"), name: name ?? first })}: ${t("status.pretend")}`

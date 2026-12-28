@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeReport } from '../fixtures/incidents';
+import { statusKey } from '../machine';
 import type { ChannelAttempt, Incident } from '../types';
 import { ApiError, createApi, follow, type Api, type PhoneEvent, type RelayCall } from './api';
 import { fullNumber, mayContact } from './numbers';
@@ -59,6 +60,7 @@ function setup({ sms, online = true, relay = false }: { sms?: (to: string, tries
     onQuestion: (m: { text: string }) => heard.push(m.text),
     onHelper: ({ name }: { name: string | null }) => heard.push(`helper ${name}`),
     onPageClosed: () => heard.push('closed'),
+    onTaken: () => heard.push('taken'),
     onAllTold: () => heard.push('all told'),
     onRing: (calls: RelayCall[]) => rung.push(calls.map((c) => c.name)),
   };
@@ -99,6 +101,22 @@ describe('office', () => {
     await later(10);
     expect(s.rows.sms112).toBeUndefined();
     expect(s.rows.caregiverSms.status).toBe('delivered');
+  });
+
+  it('says that the server wrote when this phone could not, and that a dispatcher has it', async () => {
+    const s = setup({ sms: () => noSignal });
+    s.office.send(packet(), s.ears);
+    await later(10);
+    expect(s.rows.caregiverSms.status).toBe('retrying');
+    const mine = { channel: 'caregiverSms', status: 'delivered', name: 'Mitali', server: true } as const;
+    s.server.page = { ...s.server.page, version: 2, takenBy: 'Asha', channels: [mine] };
+    await later(2_000);
+    expect(s.rows.caregiverSms).toEqual(mine);
+    expect(statusKey(s.rows.caregiverSms)).toBe('status.byServer');
+    // The phone goes on trying, and does not take it back.
+    await later(60_000);
+    expect(s.rows.caregiverSms).toEqual(mine);
+    expect(s.heard).toEqual(['taken']);
   });
 
   it('waits longer each time, up to a minute, and never gives up', async () => {
@@ -498,7 +516,7 @@ describe('api', () => {
   it('a line that hangs counts as offline', async () => {
     vi.useFakeTimers();
     const hang = ((_: string, { signal }: RequestInit) => new Promise((_, no) => signal!.addEventListener('abort', () => no(new Error('aborted'))))) as typeof fetch;
-    const asked = createApi('', hang).going('x').catch((e: ApiError) => e.trouble);
+    const asked = createApi('', hang).going('x', '', 'r').catch((e: ApiError) => e.trouble);
     await later(12_000);
     expect(await asked).toBe('offline');
     vi.useRealTimers();

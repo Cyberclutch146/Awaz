@@ -91,9 +91,10 @@ export function progress(channels: ChannelAttempt[], answered = false): 'none' |
 }
 
 /** The words for one row. "Delivered" would claim more than a phone knows, so it is never said. */
-export function statusKey({ channel, status, pretend, unsure, arrived, rang }: ChannelAttempt): StringKey {
+export function statusKey({ channel, status, pretend, unsure, arrived, rang, server }: ChannelAttempt): StringKey {
   if (pretend) return 'status.pretend';
   if (unsure) return 'status.unsure';
+  if (server && status === 'delivered') return 'status.byServer';
   if (channel === 'call112' && status === 'sending') return 'status.dialled';
   if (channel === 'caregiverCall') {
     return ({ queued: 'status.callNext', sending: 'status.calling', delivered: 'status.answered', retrying: 'status.retrying', failed: rang ? 'status.rang' : 'status.callFailed' } as const)[status];
