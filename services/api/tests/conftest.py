@@ -23,7 +23,7 @@ def make(tmp_path):
     opened = []
 
     def build(provider=None, relay_pause=None, **changes):
-        settings = Settings(database=str(tmp_path / "awaz.db"), dispatch_key=DISPATCH, **changes)
+        settings = Settings(**{"database": str(tmp_path / "awaz.db"), "dispatch_key": DISPATCH, **changes})
         client = TestClient(create_app(settings, provider, relay_pause))
         client.__enter__()
         opened.append(client)

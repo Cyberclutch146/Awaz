@@ -1,13 +1,12 @@
 """The HTTP side. See docs/api.md."""
 
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
 import re
 import sqlite3
-import time
-from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
@@ -19,15 +18,22 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import incident as inc
 from .config import Settings
+from .people import Bucket, Desk, TooOften
 from .relay import ROUNDS, Provider, Relay, goodbye_xml, script_xml, signed_by_twilio
+from .seal import Seal, key_beside
 from .store import Expired, Missing, Store
 
 log = logging.getLogger("awaz")
 
 MAX_BODY = 64 * 1024
 LONGEST_WAIT = 25
-# Per address and minute. A family on one connection stays far below; guessing links does not.
+# Per link, or per address for whoever has none, and minute. Two dispatchers on one link stay far below.
 PER_MINUTE = 240
+# Each is read aloud to someone in an emergency.
+QUESTIONS_PER_MINUTE = 12
+MOST_HELPERS = 20
+WATCH_SECONDS = 5
+IN_PATH = re.compile(r"^/v1/(?:incidents|dispatch|relay)/([A-Za-z0-9_-]{22})(?:/|$)")
 # 128 bits in URL-safe letters. The phone makes it, so the link can be in the SMS before the server has answered.
 Token = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{22}$")]
 Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{22}$")]
@@ -39,12 +45,21 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class Texts(Strict):
+    """What the server writes to a contact whom the phone cannot reach."""
+
+    first: Annotated[str, Field(min_length=1, max_length=1600)]
+    ok: Annotated[str, Field(min_length=1, max_length=500)]
+    falseAlarm: Annotated[str, Field(min_length=1, max_length=500)]
+
+
 class Contact(Strict):
     token: Id
     name: Annotated[str, Field(max_length=120)]
     phone: Annotated[str, Field(max_length=24)]
     language: Literal["en", "bn", "hi"]
     script: Annotated[str, Field(max_length=2000)]
+    texts: Texts | None = None
 
 
 class NewIncident(Strict):
@@ -94,27 +109,28 @@ class PhoneEvents(Strict):
     events: Annotated[list[PhoneEvent], Field(min_length=1, max_length=50)]
 
 
+class Going(Strict):
+    name: Annotated[str, Field(max_length=60)] = ""
+    ref: Ref | None = None
+
+
+class End(Strict):
+    falseAlarm: bool = False
+
+
+class SignIn(Strict):
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    password: Annotated[str, Field(min_length=1, max_length=200)]
+
+
 class Question(Strict):
     text: Text
     ref: Ref
 
 
-class Bucket:
-    def __init__(self, per_minute: int):
-        self.per_minute = per_minute
-        self.hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, who: str) -> bool:
-        at = time.monotonic()
-        hits = self.hits[who]
-        while hits and at - hits[0] > 60:
-            hits.popleft()
-        if len(hits) >= self.per_minute:
-            return False
-        hits.append(at)
-        if len(self.hits) > 10_000:
-            self.hits = defaultdict(deque, {k: v for k, v in self.hits.items() if v and at - v[-1] < 60})
-        return True
+def open_store(s: Settings) -> Store:
+    seal = Seal(s.data_key or key_beside(s.database))
+    return Store(s.database, timedelta(hours=s.keep_closed_hours), timedelta(hours=s.keep_open_hours), seal)
 
 
 def create_app(
@@ -123,22 +139,36 @@ def create_app(
     s = settings or Settings.from_env()
     schema = json.loads(s.schema.read_text(encoding="utf-8"))
     valid = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
-    store = Store(s.database, timedelta(hours=s.keep_closed_hours), timedelta(hours=s.keep_open_hours))
+    if provider is None and s.problems():
+        raise RuntimeError("; ".join(s.problems()))
+    store = open_store(s)
+    desk = Desk(store)
     relay = Relay(store, s, provider, **({} if relay_pause is None else {"pause": relay_pause}))
     bucket = Bucket(PER_MINUTE)
+    asked = Bucket(QUESTIONS_PER_MINUTE)
 
     async def tidy() -> None:
         while True:
             store.purge()
             await asyncio.sleep(600)
 
+    async def watch() -> None:
+        while True:
+            try:
+                store.find_quiet(timedelta(seconds=s.quiet_after_seconds))
+                await relay.write()
+            except Exception:
+                # One bad row must not leave everyone else unwatched. The words of the error could be personal.
+                log.error("the watch stumbled")
+            await asyncio.sleep(WATCH_SECONDS)
+
     @asynccontextmanager
     async def life(_: FastAPI):
         for id in store.unfinished(ROUNDS):
             relay.start(id)
-        cleaner = asyncio.create_task(tidy())
+        always = [asyncio.create_task(tidy()), asyncio.create_task(watch())]
         yield
-        for task in [cleaner, *relay.tasks.values()]:
+        for task in [*always, *relay.tasks.values()]:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -163,8 +193,14 @@ def create_app(
             return Response(status_code=411)
         if length.isdigit() and int(length) > MAX_BODY:
             return Response(status_code=413)
-        if request.url.path != "/healthz" and not bucket.allow(request.client.host if request.client else "?"):
-            return Response(status_code=429, headers={"Retry-After": "30"})
+        if (path := request.url.path) not in ("/healthz", "/readyz"):
+            # Many phones share one address on Indian mobile networks. So whoever has a link that exists is counted by
+            # that link, and only the rest, which is guesses and new incidents, by address.
+            link = IN_PATH.match(path)
+            known = link and store.version(link[1]) > 0
+            who = f"link {store.seal.name(link[1])}" if known else request.client.host if request.client else "?"
+            if not bucket.allow(who):
+                return Response(status_code=429, headers={"Retry-After": "30"})
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Robots-Tag"] = "noindex"
@@ -199,18 +235,35 @@ def create_app(
             raise HTTPException(403)
         return id
 
-    def dispatcher(secret: Bearer) -> None:
-        if not s.dispatch_key:
+    def dispatcher(secret: Bearer) -> str:
+        """The name of whoever is signed in."""
+        name = store.session(secret) if secret else None
+        if name:
+            return name
+        if s.dispatch_key and hmac.compare_digest(secret.encode(), s.dispatch_key.encode()):
+            return "console"
+        if not s.dispatch_key and not store.dispatchers():
             raise HTTPException(404)
-        if not hmac.compare_digest(secret.encode(), s.dispatch_key.encode()):
-            raise HTTPException(401)
+        raise HTTPException(401)
 
     Owner = Annotated[str, Depends(owner)]
-    Dispatcher = Depends(dispatcher)
+    Dispatcher = Annotated[str, Depends(dispatcher)]
 
     @app.get("/healthz")
     async def health():
         return {"ok": True, "relay": s.relay}
+
+    @app.get("/readyz")
+    async def ready():
+        """Whether it can do its work, not only answer."""
+        return Response(status_code=200 if store.works() else 503)
+
+    @app.get("/metrics")
+    async def metrics(secret: Bearer):
+        if not s.metrics_key or not hmac.compare_digest(secret.encode(), s.metrics_key.encode()):
+            raise HTTPException(404)
+        lines = [f"awaz_{name} {value}" for name, value in store.numbers().items()]
+        return Response("\n".join(lines) + "\n", media_type="text/plain")
 
     # --- the phone ------------------------------------------------------------------------------------------------
 
@@ -252,15 +305,29 @@ def create_app(
 
     @app.post("/v1/incidents/{id}/events")
     async def events(id: Owner, batch: PhoneEvents):
+        store.heard(id)
         for event in batch.events:
             body = store.change(id, apply(event), ref=event.ref)
+            if isinstance(event, ChannelEvent) and event.channel == "caregiverSms":
+                if event.status in ("delivered", "failed"):
+                    store.phone_texted(id, (event.name or "").split(", "), event.status == "failed")
         return {"version": body["version"], "status": body["status"]}
+
+    @app.post("/v1/incidents/{id}/erase", status_code=204)
+    async def erase(id: Owner):
+        """At the person's own wish: everything about it, at once."""
+        store.erase(id)
 
     # --- anyone with the link -------------------------------------------------------------------------------------
 
     @app.get("/v1/incidents/{id}")
-    async def read(id: Token, after: int = 0, wait: Annotated[float, Field(ge=0, le=LONGEST_WAIT)] = 0):
-        """The incident, or 204 when `wait` seconds pass and it is still at version `after`."""
+    async def read(id: Token, secret: Bearer, after: int = 0, wait: Annotated[float, Field(ge=0, le=LONGEST_WAIT)] = 0):
+        """The incident, or 204 when `wait` seconds pass and it is still at version `after`.
+
+        The phone asks with its key. That tells the others that it is there, and has read up to `after`.
+        """
+        if secret and store.owns(id, secret):
+            store.heard(id, after)
         body = store.get(id)
         if body["version"] <= after:
             if not wait or not await store.wait_until(lambda: store.version(id) > after, wait):
@@ -274,6 +341,9 @@ def create_app(
 
     @app.post("/v1/incidents/{id}/questions")
     async def ask(id: Token, question: Question):
+        if not asked.allow(id):
+            raise HTTPException(429)
+
         def edit(body: dict, at: str) -> None:
             open_only(body)
             inc.message(body, at, "caregiver", question.text)
@@ -281,14 +351,19 @@ def create_app(
         return {"version": store.change(id, edit, ref=question.ref)["version"]}
 
     @app.post("/v1/incidents/{id}/going")
-    async def going(id: Token):
+    async def going(id: Token, who: Going | None = None):
+        """`ref` stays with one browser: pressing twice there is one person going, two browsers are two."""
+        who = who or Going()
+        # Shown to everyone with the link, so it is not the ref itself.
+        helper = hashlib.sha256((who.ref or "").encode()).hexdigest()[:12]
+
         def edit(body: dict, at: str) -> None:
             open_only(body)
-            # Pressing twice is one person going, not two.
-            if not any(e["kind"] == "acknowledged" and "name" not in e for e in body["timeline"]):
-                inc.acknowledge(body, at, None)
+            known = [e.get("helper") for e in body["timeline"] if e["kind"] == "acknowledged"]
+            if helper not in known and len(known) < MOST_HELPERS:
+                inc.acknowledge(body, at, who.name or None, helper=helper)
 
-        return {"version": store.change(id, edit)["version"]}
+        return {"version": store.change(id, edit)["version"], "helper": helper}
 
     @app.post("/v1/incidents/{id}/close")
     async def close(id: Token):
@@ -300,20 +375,63 @@ def create_app(
 
     # --- the dispatcher -------------------------------------------------------------------------------------------
 
-    @app.get("/v1/dispatch", dependencies=[Dispatcher])
-    async def queue(after: int = -1, wait: Annotated[float, Field(ge=0, le=LONGEST_WAIT)] = 0):
+    @app.post("/v1/dispatch/session")
+    async def sign_in(who: SignIn, request: Request):
+        if not store.dispatchers():
+            raise HTTPException(404)
+        try:
+            session = await desk.sign_in(who.name, who.password, request.client.host if request.client else "?")
+        except TooOften:
+            raise HTTPException(429) from None
+        if not session:
+            raise HTTPException(401)
+        return {"token": session[0], "until": session[1], "name": who.name}
+
+    @app.post("/v1/dispatch/session/end", status_code=204)
+    async def sign_out(who: Dispatcher, secret: Bearer):
+        store.end_session(secret)
+        store.note(who, "signed out")
+
+    @app.get("/v1/dispatch")
+    async def queue(_: Dispatcher, after: int = -1, wait: Annotated[float, Field(ge=0, le=LONGEST_WAIT)] = 0):
         if store.total() <= after:
             if not wait or not await store.wait_until(lambda: store.total() > after, wait):
                 return Response(status_code=204)
         return {"version": store.total(), "incidents": store.all()}
 
-    @app.post("/v1/dispatch/{id}/questions", dependencies=[Dispatcher])
-    async def dispatcher_ask(id: Token, question: Question):
+    @app.post("/v1/dispatch/{id}/take")
+    async def take(id: Token, who: Dispatcher):
+        """This dispatcher has it. The person is told that somebody does."""
+
+        def edit(body: dict, at: str) -> None:
+            open_only(body)
+            if body.get("takenBy") != who:
+                body["takenBy"] = who
+                inc.log(body, at, "taken", name=who)
+
+        version = store.change(id, edit)["version"]
+        store.note(who, "took", id)
+        return {"version": version}
+
+    @app.post("/v1/dispatch/{id}/close")
+    async def dispatcher_close(id: Token, who: Dispatcher, end: End):
+        def edit(body: dict, at: str) -> None:
+            if inc.is_open(body):
+                inc.close(body, at, false_alarm=end.falseAlarm)
+
+        version = store.change(id, edit)["version"]
+        store.note(who, "marked as a false alarm" if end.falseAlarm else "closed", id)
+        return {"version": version}
+
+    @app.post("/v1/dispatch/{id}/questions")
+    async def dispatcher_ask(id: Token, who: Dispatcher, question: Question):
         def edit(body: dict, at: str) -> None:
             open_only(body)
             inc.message(body, at, "dispatcher", question.text)
 
-        return {"version": store.change(id, edit, ref=question.ref)["version"]}
+        version = store.change(id, edit, ref=question.ref)["version"]
+        store.note(who, "asked", id)
+        return {"version": version}
 
     # --- the phone company ---------------------------------------------------------------------------------------
 
@@ -334,6 +452,9 @@ def create_app(
 
     @app.post("/v1/relay/{token}/script")
     async def script(hook: Webhook):
+        # The person may have said "a mistake" while it was still ringing.
+        if relay.over(hook[0]):
+            return Response(goodbye_xml(hook[0], False), media_type=xml)
         await relay.answered(hook[0]["token"])
         return Response(script_xml(hook[0], f"{s.public_url}/v1/relay"), media_type=xml)
 
@@ -343,6 +464,8 @@ def create_app(
         if form.get("Digits") == "1":
             going = await relay.pressed(call["token"], "1")
             return Response(goodbye_xml(call, going), media_type=xml)
+        if relay.over(call):
+            return Response(goodbye_xml(call, False), media_type=xml)
         return Response(script_xml(call, f"{s.public_url}/v1/relay"), media_type=xml)
 
     @app.post("/v1/relay/{token}/ended")

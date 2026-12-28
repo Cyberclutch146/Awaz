@@ -8,13 +8,25 @@ def is_open(body: dict) -> bool:
     return body["status"] == "active"
 
 
+def is_question(message: dict) -> bool:
+    return message["from"] in ("dispatcher", "caregiver")
+
+
 def log(body: dict, at: str, kind: str, **more) -> None:
     body["timeline"].append({"at": at, "kind": kind, **more})
 
 
 def message(body: dict, at: str, sender: str, text: str) -> None:
-    body["messages"].append({"from": sender, "text": text, "at": at})
+    # `v` is the first version that has it, so a phone that knows that version has the question.
+    body["messages"].append({"from": sender, "text": text, "at": at, "v": body["version"]})
     log(body, at, {"user": "reply", "app": "silent"}.get(sender, "question"))
+
+
+def phone_heard(body: dict, at: str, after: int) -> None:
+    body.pop("phoneQuietSince", None)
+    for m in body["messages"]:
+        if is_question(m) and m.get("v", 0) <= after:
+            m.setdefault("received", at)
 
 
 def channel(body: dict, at: str, name: str, status: str, who: str | None = None, **more) -> None:
@@ -40,4 +52,5 @@ def acknowledge(body: dict, at: str, name: str | None, **more) -> None:
 
 def close(body: dict, at: str, false_alarm: bool = False) -> None:
     body["status"] = "falseAlarm" if false_alarm else "closed"
+    body.pop("phoneQuietSince", None)
     log(body, at, "falseAlarm" if false_alarm else "closed")

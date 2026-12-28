@@ -1,10 +1,14 @@
-"""Rings the caregivers one after another, reads the report out, and waits for someone to press 1."""
+"""Rings the caregivers one after another, reads the report out, and waits for someone to press 1.
+Writes to them as well when their phone cannot."""
 
 import asyncio
 import base64
 import hashlib
 import hmac
 import logging
+import time
+from contextlib import suppress
+from datetime import timedelta
 from typing import Protocol
 from xml.sax.saxutils import escape
 
@@ -52,8 +56,14 @@ def callable_number(phone: str, allowed: tuple[str, ...]) -> bool:
 
 
 class Provider(Protocol):
-    async def ring(self, call: dict) -> None:
-        """Starts one call. What happens next arrives as a webhook, or is made up by the simulation."""
+    async def ring(self, call: dict) -> str | None:
+        """Starts one call and gives its name at the phone company. What happens next arrives as a webhook."""
+
+    async def stop(self, call: dict) -> None:
+        """The emergency is over. Stops the ringing, or tells whoever is listening."""
+
+    async def text(self, phone: str, words: str) -> None:
+        """Sends one SMS."""
 
 
 class Simulated:
@@ -70,19 +80,34 @@ class Simulated:
         else:
             await self.relay.ended(call["token"], answered=False)
 
+    async def stop(self, call: dict) -> None:
+        pass
+
+    async def text(self, phone: str, words: str) -> None:
+        pass
+
 
 class Twilio:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None):
         self.settings = settings
         self.client = client or httpx.AsyncClient(timeout=10)
 
-    async def ring(self, call: dict) -> None:
+    async def _post(self, path: str, data: dict) -> dict:
+        s = self.settings
+        answer = await self.client.post(
+            f"https://api.twilio.com/2010-04-01/Accounts/{s.twilio_sid}/{path}.json",
+            auth=(s.twilio_sid, s.twilio_token),
+            data=data,
+        )
+        answer.raise_for_status()
+        return answer.json()
+
+    async def ring(self, call: dict) -> str | None:
         s = self.settings
         hook = f"{s.public_url}/v1/relay/{call['token']}"
-        answer = await self.client.post(
-            f"https://api.twilio.com/2010-04-01/Accounts/{s.twilio_sid}/Calls.json",
-            auth=(s.twilio_sid, s.twilio_token),
-            data={
+        made = await self._post(
+            "Calls",
+            {
                 "To": call["phone"],
                 "From": s.twilio_from,
                 "Url": f"{hook}/script",
@@ -90,7 +115,17 @@ class Twilio:
                 "Timeout": RINGS_SECONDS,
             },
         )
-        answer.raise_for_status()
+        return made.get("sid")
+
+    async def stop(self, call: dict) -> None:
+        if call["sid"]:
+            talking = call["status"] == "talking"
+            await self._post(
+                f"Calls/{call['sid']}", {"Twiml": goodbye_xml(call, False)} if talking else {"Status": "completed"}
+            )
+
+    async def text(self, phone: str, words: str) -> None:
+        await self._post("Messages", {"To": phone, "From": self.settings.twilio_from, "Body": words})
 
 
 def signed_by_twilio(token: str, url: str, form: dict[str, str], signature: str) -> bool:
@@ -123,16 +158,14 @@ class Relay:
         self.settings = settings
         self.pause = pause if pause is not None else 3 if settings.relay == "simulated" else PAUSE_SECONDS
         self.tasks: dict[str, asyncio.Task] = {}
+        # When to try a text again, and how long to wait after that.
+        self.again: dict[str, tuple[float, float]] = {}
         # What a simulation says must never be taken for a real person on their way.
         self.mark = {"pretend": True} if settings.relay == "simulated" else {}
         self.provider = provider
         if provider is None and settings.relay == "simulated":
             self.provider = Simulated(self)
         elif provider is None and settings.relay == "twilio":
-            if not (settings.twilio_sid and settings.twilio_token and settings.twilio_from and settings.public_url):
-                raise RuntimeError(
-                    "Twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM and AWAZ_PUBLIC_URL"
-                )
             self.provider = Twilio(settings)
 
     def start(self, incident: str) -> None:
@@ -144,6 +177,10 @@ class Relay:
 
     def _allowed(self, call: dict) -> bool:
         return self.settings.relay == "simulated" or callable_number(call["phone"], self.settings.relay_numbers)
+
+    def _within_limits(self, kind: str, call: dict) -> bool:
+        s = self.settings
+        return s.relay == "simulated" or self.store.use(kind, call["phone"], s.per_number, s.per_day)
 
     def _over(self, incident: str) -> bool:
         """Someone is going, or the incident has ended."""
@@ -185,14 +222,20 @@ class Relay:
         except Exception:
             # No names, numbers or words from the report in the log.
             log.exception("relay stopped")
-            self._show(incident, "failed")
+            if not self._over(incident):
+                self._show(incident, "failed")
 
     async def _one(self, incident: str, token: str) -> None:
+        if not self._within_limits("call", self.store.call(token)):
+            log.warning("too many calls: one was not made")
+            self.store.set_call(token, "missed", attempted=True)
+            return
         self.store.set_call(token, "ringing", attempted=True)
         call = self.store.call(token)
         self._show(incident, "sending", call["name"])
         try:
-            await self.provider.ring(call)
+            sid = await self.provider.ring(call)
+            self.store.set_sid(token, sid)
         except httpx.HTTPError:
             self.store.set_call(token, "missed")
             return
@@ -200,8 +243,69 @@ class Relay:
             lambda: self._over(incident) or (self.store.call(token) or {}).get("status") not in ("ringing", "talking"),
             ANSWER_SECONDS,
         )
+        # Erased while it was ringing: the row is gone, the call is not.
+        call = self.store.call(token) or {**call, "sid": sid}
+        if call["status"] not in ("ringing", "talking"):
+            return
         if not done:
             self.store.set_call(token, "missed")
+            return
+        self.store.set_call(token, "stopped")
+        try:
+            await self.provider.stop(call)
+        except httpx.HTTPError:
+            log.warning("a call could not be stopped")
+
+    async def write(self) -> None:
+        """The texts that are the server's to send: see `Store.to_text`. Called again and again."""
+        if self.provider is None:
+            return
+        for c in self.store.to_text(timedelta(seconds=self.settings.text_after_seconds)):
+            token = c["token"]
+            at, wait = self.again.get(token, (0, 5))
+            if time.monotonic() < at:
+                continue
+            first = c["texted"] != "server"
+            if not c["texts"] or not self._allowed(c):
+                self.store.set_texted(token, "skipped")
+                continue
+            try:
+                body = self.store.get(c["incident"])
+            except (Missing, Expired):
+                continue
+            kind = "first" if first else "falseAlarm" if body["status"] == "falseAlarm" else "ok"
+            # The end is always sent: whoever was alarmed has to hear that it is over.
+            if first and not self._within_limits("text", c):
+                log.warning("too many texts: one was not sent")
+                self.store.set_texted(token, "skipped")
+                continue
+            try:
+                await self.provider.text(c["phone"], c["texts"][kind])
+            except httpx.HTTPError:
+                self.again[token] = (time.monotonic() + wait, min(300, wait * 2))
+                continue
+            self.again.pop(token, None)
+            self.store.set_texted(token, "server" if first else "ended")
+            if first:
+                self._written(c["incident"])
+
+    def _written(self, incident: str) -> None:
+        names = ", ".join(c["name"] for c in self.store.calls(incident) if c["texted"] == "server")
+
+        def edit(body: dict, at: str) -> None:
+            if inc.is_open(body):
+                inc.channel(body, at, "caregiverSms", "delivered", names, server=True, **self.mark)
+
+        # It may have been erased while the message was on its way.
+        with suppress(Missing, Expired):
+            self.store.change(incident, edit)
+
+    def over(self, call: dict) -> bool:
+        """There is nothing left to read out."""
+        try:
+            return not inc.is_open(self.store.get(call["incident"]))
+        except (Missing, Expired):
+            return True
 
     async def answered(self, token: str) -> None:
         call = self.store.call(token)

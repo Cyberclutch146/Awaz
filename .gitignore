@@ -10,6 +10,8 @@ ios/
 .venv/
 __pycache__/
 *.db
+*.db.key
 *.db-*
 .ruff_cache/
 .pytest_cache/
+.env

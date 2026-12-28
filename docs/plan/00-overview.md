@@ -56,6 +56,14 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D48 | **After two tries with nothing understood the pictures open by themselves.** The three candidates show their pictures, and a chosen picture is spoken. | 2026-12-28 |
 | D49 | **Quiet:** nothing is spoken by itself when "I am in danger" or "Thief" is chosen, or when Quiet is on in settings. A button that says it speaks still does. The pause that ends a phrase is 2 seconds, and can be 1.1 or 3. | 2026-12-28 |
 | D50 | **A readiness screen, a home screen widget and a Quick Settings tile.** The widget and the tile only open listening; nothing is sent by them. Their link carries a key made on the phone, so no web page can start an SOS. | 2026-12-28 |
+| D51 | **The backend is built out without an interview**, at the owner's spoken request ("build out the backend as much as you can"). D52 to D58 are the choices that would have been asked; each can be changed back. Nothing is hosted or paid for. | 2026-12-28 |
+| D52 | **Everything personal is sealed on the server's disk** (AES-GCM, key in the environment and never beside the data in production). Links and call tokens are stored only as keyed hashes, so a stolen database opens no page. | 2026-12-28 |
+| D53 | **The server says when the phone goes quiet and when a question reached it.** The phone proves both by asking for news with its key. After 75 seconds without a word the pages say "Their phone has been out of touch since ...", which may only mean a call or no signal. | 2026-12-28 |
+| D54 | **Backup SMS from the server** when the phone has not confirmed its own to a contact within 45 seconds, or says it failed. Same people, same allowed numbers and caps as the calls, never an emergency number. It leaves out the medical card. Whoever got one also gets the end from the server. | 2026-12-28 |
+| D55 | **Dispatchers sign in by name and password.** The shared key works only outside production. What they do is recorded for 90 days without any of the report's words. "I have this" is shown to the person as "The dispatcher has your message". | 2026-12-28 |
+| D56 | **Limits follow the incident, not the address,** because Indian mobile networks put many people behind one. A number is rung or texted at most 6 times an hour each, and the server makes at most 200 calls and 200 texts a day. | 2026-12-28 |
+| D57 | **"Delete everything" reaches the server.** The app keeps only the random id and key of its pages until the server has confirmed. | 2026-12-28 |
+| D58 | **Production mode refuses to start half set up:** no key for the data, no https, a shared console key or a pretend phone company. Emergency numbers stay blocked in every mode. Not built, because D27 made them needless or no public interface exists: speech endpoints, Firebase, the ERSS adapter. | 2026-12-28 |
 
 Add a row here whenever an interview settles something new.
 ## PRD corrections (D8)
