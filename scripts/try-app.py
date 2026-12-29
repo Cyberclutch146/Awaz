@@ -252,32 +252,43 @@ see("Calling Mitali in")
 picture("sending")
 ok("no call during the countdown", not calls())
 
-end = time.time() + 40
-while len(calls()) < 1 and time.time() < end:
-    time.sleep(1)
 A, B = "+919800000001", "+919800000002"
-time.sleep(3)
-picture("calling")
-print("texts:", texts(), "calls:", calls())
-ok("the first contact is rung", set(calls()) == {A}, calls())
-ok("each contact got the SMS, and nobody else", sorted({to for to, _ in texts()}) == [A, B], texts())
-ok("it says what is wrong", all("ambulance" in body.lower() and "chest pain" in body.lower() for _, body in texts()), texts())
-adb("emu", "gsm", "accept", A)
-time.sleep(12)
-adb("emu", "gsm", "cancel", A)
-time.sleep(6)
+start, accepted, hung = time.time(), 0.0, 0.0
+seen = ""
+while time.time() < start + 90:
+    line = adb("emu", "gsm", "list", check=False).replace("OK", "").strip()
+    mode = shell("dumpsys audio | grep -m1 -E 'mMode|Audio mode|- mode'").strip()
+    look = f"{line or 'no call'} | {mode} | {'Awaz' if in_front() else 'another app'} in front"
+    if look != seen:
+        seen = look
+        print(f"{time.time() - start:5.1f} s: {look}", flush=True)
+        picture("call")
+    if line and not accepted:
+        adb("emu", "gsm", "accept", A[1:] if A not in line else A, check=False)
+        accepted = time.time()
+    if accepted and not hung and time.time() > accepted + 15:
+        ok("Awaz waits while the call goes on", not find("Did Mitali", 0))
+        adb("emu", "gsm", "cancel", A[1:] if A not in line else A, check=False)
+        hung = time.time()
+        print("hung up", flush=True)
+    if (hung and time.time() > hung + 5) or (not accepted and find("Did Mitali", 0)):
+        break
+    time.sleep(0.5)
 if not in_front():
     open_app()
 see("Did Mitali answer?", 30)
-picture("did-they-answer")
-ok("the 112 row says that nothing went", find("Simulated 112, Test only", 2) or find("Test only", 5))
-ok("a real message is not called a test", not find("This was a test", 1))
 tap("No")
 see("Calling Ravi in")
 tap("Stop calling")
+picture("stopped")
+print("texts:", texts(), "calls:", calls())
+ok("the first contact was rung", set(calls()) == {A}, calls())
+ok("each contact got the SMS, and nobody else", sorted({to for to, _ in texts()}) == [A, B], texts())
+ok("it says what is wrong", all("ambulance" in body.lower() and "chest pain" in body.lower() for _, body in texts()), texts())
+ok("the 112 row says that nothing went", find("Simulated 112, Test only", 2) or find("Test only", 5))
+ok("a real message is not called a test", not find("This was a test", 1))
 time.sleep(14)
 ok("a call that was stopped is not made", B not in calls(), calls())
-picture("stopped")
 
 before = (len(calls()), len(texts()))
 tap("Call Simulated 112", scroll=True)
