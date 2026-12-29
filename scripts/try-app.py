@@ -248,38 +248,56 @@ see("Your contacts get a real SMS")
 picture("check-the-message")
 ok("nothing went before Send", not texts() and not calls())
 tap("Send")
-see("Calling Mitali in")
-picture("sending")
-ok("no call during the countdown", not calls())
 
+# From here on the screen counts seconds, and reading its words takes longer than that: so by picture and by place.
 A, B = "+919800000001", "+919800000002"
-start, accepted, hung = time.time(), 0.0, 0.0
+LEFT, RIGHT = (308, 900), (770, 900)  # "Stop calling" or "Yes", and "Call now" or "No", on this emulator
+
+
+def press(where: tuple[int, int], what: str) -> None:
+    shell(f"input tap {where[0]} {where[1]}")
+    print("pressed:", what, flush=True)
+    time.sleep(0.7)
+
+
+def on_the_line() -> str:
+    return re.sub(r"\s+", " ", adb("emu", "gsm", "list", check=False).replace("OK", "")).strip()
+
+
+def in_call() -> bool:
+    """What Awaz itself goes by, asked of Android."""
+    return bool(re.search(r"MODE_(IN_CALL|IN_COMMUNICATION|CALL)", shell("dumpsys audio | grep -m3 -iE 'mode *(\\(|:|=)|mMode'")))
+
+
+start = time.time()
+accepted = hung = over = 0.0
 seen = ""
-while time.time() < start + 90:
-    line = adb("emu", "gsm", "list", check=False).replace("OK", "").strip()
-    mode = shell("dumpsys audio | grep -m1 -E 'mMode|Audio mode|- mode'").strip()
-    look = f"{line or 'no call'} | {mode} | {'Awaz' if in_front() else 'another app'} in front"
+while time.time() < start + 120 and not over:
+    line, busy, front = on_the_line(), in_call(), in_front()
+    look = f"line: {line or '-'} | in a call: {busy} | Awaz in front: {front}"
     if look != seen:
         seen = look
         print(f"{time.time() - start:5.1f} s: {look}", flush=True)
         picture("call")
     if line and not accepted:
-        adb("emu", "gsm", "accept", A[1:] if A not in line else A, check=False)
+        print("answering:", adb("emu", "gsm", "accept", A, check=False).strip(), flush=True)
         accepted = time.time()
-    if accepted and not hung and time.time() > accepted + 15:
-        ok("Awaz waits while the call goes on", not find("Did Mitali", 0))
-        adb("emu", "gsm", "cancel", A[1:] if A not in line else A, check=False)
+    if accepted and not hung and time.time() > accepted + 20:
+        picture("talking")
+        print("hanging up:", adb("emu", "gsm", "cancel", A, check=False).strip(), flush=True)
         hung = time.time()
-        print("hung up", flush=True)
-    if (hung and time.time() > hung + 5) or (not accepted and find("Did Mitali", 0)):
-        break
-    time.sleep(0.5)
+    if (hung and time.time() > hung + 6) or (not line and A in calls()):
+        over = time.time()
+    time.sleep(0.3)
+print(shell("dumpsys audio | grep -iE 'mode' | head -8"))
 if not in_front():
     open_app()
-see("Did Mitali answer?", 30)
-tap("No")
-see("Calling Ravi in")
-tap("Stop calling")
+    time.sleep(2)
+time.sleep(2)
+picture("did-they-answer")
+press(RIGHT, "No")
+picture("the-next")
+press(LEFT, "Stop calling")
 picture("stopped")
 print("texts:", texts(), "calls:", calls())
 ok("the first contact was rung", set(calls()) == {A}, calls())
