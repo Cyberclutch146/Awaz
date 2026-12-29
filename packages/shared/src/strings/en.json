@@ -514,5 +514,6 @@
   "consent.sendingStop": "Without this, Awaz can't ask for help. To stop using Awaz, go to Settings and choose Delete everything.",
   "consent.voiceStop": "Delete your voice recordings?",
   "consent.voiceStopBody": "They are erased from this phone and SOS opens the pictures instead. It can't be undone.",
-  "consent.voiceStopYes": "Delete recordings"
+  "consent.voiceStopYes": "Delete recordings",
+  "confirm.realContacts": "Your contacts get a real SMS and real calls. 112 is not told."
 }

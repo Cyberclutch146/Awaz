@@ -1,11 +1,16 @@
-"""Installs Awaz Test on the one emulator that is running, sets it up as a made-up person and sends one SOS.
+"""Installs Awaz Test on the one emulator that is running, sets it up as a made-up person, sends one SOS, updates it.
 
-python3 scripts/try-app.py awaz-test.apk pictures
+python3 scripts/try-app.py awaz-test.apk next.apk pictures
+
+Never run it with a real phone plugged in: the SMS and the call are real to whatever it runs on. It refuses to.
 
 It taps what is on the screen by its words, as a person would, and stops at the first thing that is not there.
 """
 
+import json
 import re
+import sqlite3
+import struct
 import subprocess
 import sys
 import time
@@ -29,7 +34,7 @@ if sys.argv[1] == "--sheet":
     sheet(Path(sys.argv[2]))
     raise SystemExit
 
-apk, out = sys.argv[1], Path(sys.argv[2])
+apk, newer, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 out.mkdir(exist_ok=True)
 shots = 0
 
@@ -117,6 +122,58 @@ def fill(at: int, text: str) -> None:
         time.sleep(1)
 
 
+def ok(what: str, true: object, more: object = "") -> None:
+    if not true:
+        picture("wrong")
+        raise SystemExit(f"WRONG: {what} {more}")
+    print("ok:", what, flush=True)
+
+
+def texts() -> list[tuple[str, str]]:
+    """Every SMS that left, oldest first: to whom, and what."""
+    rows = shell("content query --uri content://sms --projection address:body --sort '_id ASC'")
+    return re.findall(r"Row: \d+ address=(\S*), body=(.*?)(?=\nRow: |\Z)", rows, re.S)
+
+
+def calls() -> list[str]:
+    """Every number that was dialled, those under way included."""
+    done = re.findall(r"number=(\S+)", shell("content query --uri content://call_log/calls --projection number"))
+    return done + re.findall(r"to\s+(\+?\d+)\s*:", adb("emu", "gsm", "list", check=False))
+
+
+def in_front() -> bool:
+    return APP in shell("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
+
+
+def open_app() -> None:
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+
+
+FOLDER = f"/data/data/{APP}/files/SQLite"
+
+
+def database() -> Path:
+    """A copy of what the app remembers. The emulator allows this; a phone does not."""
+    here = out.parent / "copy"
+    here.mkdir(exist_ok=True)
+    for f in here.iterdir():
+        f.unlink()
+    for end in ("", "-wal"):
+        adb("pull", f"{FOLDER}/awaz.db{end}", str(here / f"awaz.db{end}"), check=not end)
+    return here / "awaz.db"
+
+
+def remembered() -> dict:
+    with sqlite3.connect(database()) as db:
+        return {
+            "state": json.loads(db.execute("SELECT value FROM kv WHERE key = 'state'").fetchone()[0]),
+            "phrases": db.execute("SELECT * FROM phrase ORDER BY id").fetchall(),
+            "takes": db.execute("SELECT * FROM take ORDER BY n").fetchall(),
+        }
+
+
+ok("this is an emulator", shell("getprop ro.boot.qemu").strip() == "1" or "ranchu" in shell("getprop ro.hardware"))
+
 # Without moving pictures the screen can be read at any time. It is also how some people set their phone.
 for name in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
     shell(f"settings put global {name} 0")
@@ -147,56 +204,137 @@ fill(2, "1 Example Road")
 picture("about-you")
 tap("Next")
 tap("Add", whole=False)
-fill(0, "Example Friend")
+# Emergency numbers are not taken as contacts, however they are typed.
+fill(0, "Mitali Example")
+for number in ("112", "+91112", "100", "101", "102", "108", "7233000100", "+917570000100"):
+    fill(1, number)
+    tap("Save", scroll=True)
+    ok(f"{number} is refused as a contact", find("Type a mobile number", 5))
+    fields = [n for n in nodes() if n["class"].endswith("EditText")]
+    x, y = middle(fields[1])
+    shell(f"input tap {x} {y}; input keyevent 123; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do input keyevent 67; done")
+    if "mInputShown=true" in shell("dumpsys input_method"):
+        shell("input keyevent 4")
+        time.sleep(1)
+picture("refused")
 fill(1, "9800000001")
 picture("contact")
 tap("Save", scroll=True)
-see("Example Friend")
+see("Mitali Example")
+tap("Add", whole=False)
+fill(0, "Ravi Example")
+fill(1, "9800000002")
+tap("Save", scroll=True)
+see("Ravi Example")
 tap("Next")
 tap("Skip", whole=False)
 see("What your phone will ask")
-picture("permissions")
-asked = [words(n) for n in nodes()]
-if any("SMS" in w or "Phone calls" in w for w in asked):
-    raise SystemExit(f"it asks for SMS or calls: {asked}")
 tap("Allow Location")
 tap("While using the app")
+tap("Allow SMS")
+tap("Allow")
+tap("Allow Phone calls", scroll=True)
+tap("Allow")
+picture("permissions")
 tap("Next")
 picture("home")
 tap("SOS", whole=False)
 see("Ambulance")
-picture("pictures")
 tap("Ambulance", whole=False)
 tap("Chest pain", whole=False)
 picture("picked")
 tap("Done", whole=False)
-see("Send")
+see("Your contacts get a real SMS")
 picture("check-the-message")
+ok("nothing went before Send", not texts() and not calls())
 tap("Send")
-time.sleep(8)
-see("Test only")
+see("Calling Mitali in")
 picture("sending")
-time.sleep(20)
-picture("later")
+ok("no call during the countdown", not calls())
 
-# Nothing may have left, and no other app may have been opened.
-front = shell("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
-print(front)
-sent = shell("content query --uri content://sms --projection address")
-calls = shell("content query --uri content://call_log/calls --projection number")
-print("messages on the phone:", sent, "calls on the phone:", calls)
-if APP not in front or "Row:" in sent or "Row:" in calls:
-    raise SystemExit("something left the app")
-
-# Closed and opened again, it still knows the person and the report that is going on.
-shell(f"am force-stop {APP}")
-shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+end = time.time() + 40
+while len(calls()) < 1 and time.time() < end:
+    time.sleep(1)
+A, B = "+919800000001", "+919800000002"
+time.sleep(3)
+picture("calling")
+print("texts:", texts(), "calls:", calls())
+ok("the first contact is rung", set(calls()) == {A}, calls())
+ok("each contact got the SMS, and nobody else", sorted({to for to, _ in texts()}) == [A, B], texts())
+ok("it says what is wrong", all("ambulance" in body.lower() and "chest pain" in body.lower() for _, body in texts()), texts())
+adb("emu", "gsm", "accept", A)
+time.sleep(12)
+adb("emu", "gsm", "cancel", A)
 time.sleep(6)
-if find("Finish setup", 1):
-    raise SystemExit("it forgot the setup")
-picture("opened-again")
+if not in_front():
+    open_app()
+see("Did Mitali answer?", 30)
+picture("did-they-answer")
+ok("the 112 row says that nothing went", find("Simulated 112, Test only", 2) or find("Test only", 5))
+ok("a real message is not called a test", not find("This was a test", 1))
+tap("No")
+see("Calling Ravi in")
+tap("Stop calling")
+time.sleep(14)
+ok("a call that was stopped is not made", B not in calls(), calls())
+picture("stopped")
+
+before = (len(calls()), len(texts()))
+tap("Call Simulated 112", scroll=True)
+time.sleep(3)
+ok("112 opens no dialer, calls nobody and texts nobody", in_front() and (len(calls()), len(texts())) == before)
+see("can't reach the real number")
+picture("112-is-simulated")
+
+tap("This was a mistake")
+tap("Yes, a mistake")
+end = time.time() + 30
+while sum("FALSE ALARM" in body for _, body in texts()) < 2 and time.time() < end:
+    time.sleep(1)
+ok("both are told that it was a mistake", {to for to, body in texts() if "FALSE ALARM" in body} == {A, B}, texts())
+picture("mistake")
+ok("nobody else was ever reached", {to for to, _ in texts()} | set(calls()) == {A, B}, (texts(), calls()))
+
+# An update. The recordings are made-up figures in the app's own form, not anybody's voice: the emulator has no microphone.
+adb("root")
+adb("wait-for-device")
+time.sleep(3)
+shell(f"am force-stop {APP}")
+copy = database()
+with sqlite3.connect(copy) as db:
+    for n, phrase in enumerate(("help", "ambulance", "chest_pain")):
+        db.execute("INSERT INTO phrase VALUES (?, ?, 0)", (phrase, 1.0))
+        for take in range(3):
+            figures = [((i * (7 + n) + take) % 13) / 13 for i in range(26 * 50)]
+            db.execute(
+                "INSERT INTO take (phrase, sound, noise) VALUES (?, ?, ?)",
+                (phrase, struct.pack(f"<{26 * 50}f", *figures), struct.pack("<26f", *([0.0] * 26))),
+            )
+db.close()
+db = sqlite3.connect(copy)
+db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+db.close()
+owner = shell(f"stat -c %U {FOLDER}/awaz.db").strip()
+shell(f"rm -f {FOLDER}/awaz.db-wal {FOLDER}/awaz.db-shm")
+adb("push", str(copy), f"{FOLDER}/awaz.db")
+shell(f"chown {owner}:{owner} {FOLDER}/awaz.db; restorecon -R {FOLDER}")
+open_app()
+see("Tap, then speak", 40)
+shell(f"am force-stop {APP}")
+old, was = remembered(), shell(f"dumpsys package {APP} | grep versionCode")
+adb("install", "-r", newer)
+now = shell(f"dumpsys package {APP} | grep versionCode")
+print(was.strip(), "->", now.strip())
+ok("the newer file went over the older one", int(re.search(r"=(\d+)", now)[1]) == int(re.search(r"=(\d+)", was)[1]) + 1)
+open_app()
+see("Tap, then speak", 40)
+ok("no setup is asked for", not find("Finish setup", 1))
+picture("after-the-update")
+new = remembered()
+ok("the setup and the contacts are the same", new["state"] == old["state"] and len(new["state"]["contacts"]) == 2)
+ok("the recordings are the same", new["takes"] == old["takes"] and len(new["takes"]) == 9 and new["phrases"] == old["phrases"])
+allowed = shell(f"dumpsys package {APP} | grep -E 'permission.(SEND_SMS|CALL_PHONE): granted'")
+ok("the permissions are still given", allowed.count("granted=true") == 2, allowed)
 crash = shell("logcat -d -b crash")
-print("crashes:", crash or "none")
-if APP in crash:
-    raise SystemExit("it crashed")
+ok("it never crashed", APP not in crash, crash)
 print("done")

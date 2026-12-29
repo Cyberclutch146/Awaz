@@ -2,6 +2,7 @@
 import { space } from '@awaz/shared';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { REAL_112, SIMULATED_112 } from '../../lib/config';
 import { useApp, useNumberName } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Card, Text } from '../../ui';
@@ -23,7 +24,7 @@ export function EmergencyCall({ big }: { big?: boolean }) {
       />
       {big && (
         <Text role="body" tone="secondary">
-          {t(practice ? 'practice.banner' : 'emergency.callHint')}
+          {t(practice ? 'practice.banner' : REAL_112 || SIMULATED_112 ? 'emergency.callHint' : 'settings.numberNote')}
         </Text>
       )}
     </View>

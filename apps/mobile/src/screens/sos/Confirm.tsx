@@ -1,16 +1,17 @@
 import { aloneConflict, messageLines, phraseIds, profileLines, sentByLine, space, type AloneAnswer } from '@awaz/shared';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { REAL_CONTACTS } from '../../lib/config';
 import { useApp, useVoiceReady } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
-import { Button, Card, Chip, Group, Row, Screen, Text, TopBar } from '../../ui';
+import { Banner, Button, Card, Chip, Group, Row, Screen, Text, TopBar } from '../../ui';
 import { FlowTop, StillThere } from './Flow';
 import { HeardStrip, MessageSign, useMark } from './Message';
 import { useSpeech } from './useSpeech';
 
 export function Confirm() {
   const { t, locale } = useLocale();
-  const { machine, dispatch, send, draft, note } = useApp();
+  const { machine, dispatch, send, draft, note, practice } = useApp();
   const voice = useVoiceReady();
   const [alone, setAlone] = useState<AloneAnswer | null>(null);
   const [marked, setMarked] = useMark();
@@ -34,6 +35,7 @@ export function Confirm() {
       top={
         <FlowTop>
           <TopBar title={t('confirm.title')} onBack={change} />
+          {REAL_CONTACTS && !practice && <Banner icon="alert" tone="lamp" label={t('confirm.realContacts')} />}
           <StillThere />
         </FlowTop>
       }

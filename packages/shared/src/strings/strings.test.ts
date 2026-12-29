@@ -19,8 +19,9 @@ describe.each(Object.entries(locales))('%s strings', (_, { strings }) => {
 });
 
 const marks = (value: string) => [...value.matchAll(/\{\w+\}/g)].map(String).sort();
-// The welcome screen and the web pages speak about 112 itself, not about the number this build uses.
-const aboutTheService = /^(welcome|web)\./;
+// The welcome screen, the web pages and the note that 112 is not told speak about 112 itself, not about the number
+// this build uses.
+const aboutTheService = /^(welcome\.|web\.|confirm\.realContacts$)/;
 
 test.each(Object.entries(locales))('%s keeps every placeholder and labels the number as simulated', (_, { strings }) => {
   for (const [key, value] of Object.entries(strings)) {
