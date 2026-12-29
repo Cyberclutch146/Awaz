@@ -2,6 +2,10 @@
 
 Nothing here contacts the real 112. No build can call or text it by itself: emergency and other short numbers are refused in the app, in the Android module and in the server.
 
+## 0. The install file, without a computer
+
+"Awaz Test" installs straight on an Android phone and works alone. It has no permission to text, call or use the internet, so nothing leaves the phone; there are no live pages. On GitHub: Actions, **test app**, the newest green run, `awaz-test.apk` under Artifacts. You must be signed in, and a file stays for 30 days. Every change to the app makes a new one with a new key: uninstall the old one first, which deletes what was in it.
+
 ## 1. Just the app, on a phone (nothing is sent)
 
 Needs Node 22 and pnpm 10 on the computer, and **Expo Go** on the phone, both on the same Wi-Fi.

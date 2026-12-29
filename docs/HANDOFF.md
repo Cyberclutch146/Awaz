@@ -11,6 +11,7 @@ Read this to resume. The plan stays the authority; this only adds what the plan 
 - Then the backend was built out: D51 to D58, `docs/api.md`, and `docs/deploy.md` for putting it online. Nothing is online.
 - Then D59 to D64, web security headers, and checks on GitHub.
 - Last round, "Close all the open issues": D66 to D74. Codes against false reports, test reports, a build without the SMS permission, settings for the map and for who may be rung, release signing, a draft icon, drafts in `docs/drafts`. What is left needs a phone, a person, a lawyer, money or an account: `docs/tech-spec.md`, section 11.
+- "Awaz Test", an install file for a phone (D76, `docs/run.md` step 0). It has been set up and taken through one SOS on an emulator on GitHub, by pictures, not by voice.
 - **Next:** a real phone. Then a person with dysarthric speech, because everything rests on whether the recogniser works for them.
 
 ## Where things are
