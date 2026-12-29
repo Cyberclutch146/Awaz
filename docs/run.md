@@ -4,7 +4,12 @@ Nothing here contacts the real 112. No build can call or text it by itself: emer
 
 ## 0. The install file, without a computer
 
-"Awaz Test" installs straight on an Android phone and works alone. It has no permission to text, call or use the internet, so nothing leaves the phone; there are no live pages. On GitHub: Actions, **test app**, the newest green run, `awaz-test.apk` under Artifacts. You must be signed in, and a file stays for 30 days. Every change to the app makes a new one with a new key: uninstall the old one first, which deletes what was in it.
+**"Awaz Test" really texts and calls the contacts you add.** Tell them first. It never reaches 112: that stays "Simulated 112" with no number behind it, and emergency numbers are refused as contacts. It has no internet permission, so there are no live pages. Practice sends nothing.
+
+On GitHub: Actions, **test app**, the newest green run, `awaz-test.apk` under Artifacts. You must be signed in, and a file stays for 30 days.
+
+- **SMS on Android 15 and later:** Android does not let an app from outside the store have the SMS permission at first. When it refuses: phone Settings, Apps, Awaz Test, the three dots at the top, **Allow restricted settings**. Then Permissions, SMS, Allow. The three dots may only show this after the first refusal.
+- **Updates:** a newer file goes over the older one and keeps everything, as long as both were signed with the same key. That key comes from one GitHub secret, `AWAZ_TEST_KEY` (Settings, Secrets and variables, Actions): a random password of 24 characters or more, kept in a password manager and never changed. Without the secret the file is called `awaz-test-no-updates.apk`, and the next one needs an uninstall, which deletes the setup and the recordings.
 
 ## 1. Just the app, on a phone (nothing is sent)
 

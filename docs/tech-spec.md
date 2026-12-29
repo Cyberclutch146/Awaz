@@ -1,8 +1,8 @@
 # Awaz: technical spec
 
-As of 2026-12-28. Written from the code on this branch; where a sentence could not be proven, it says so. Decisions are numbered D1 to D75 in `docs/plan/00-overview.md`.
+As of 2026-12-28. Written from the code on this branch; where a sentence could not be proven, it says so. Decisions are numbered D1 to D77 in `docs/plan/00-overview.md`.
 
-**In one line:** the code for the whole path, from pressing SOS to a caregiver saying "I'm going", is written and tested on computers. It has never run on a real phone, sent a real SMS, made a real call or heard a person with a speech disability. Nothing is online.
+**In one line:** the code for the whole path, from pressing SOS to a caregiver saying "I'm going", is written and tested on computers. As an installed app it has run on an Android emulator, where it sent SMS and placed a call on a made-up network. As far as is known it has not yet sent a real SMS, made a real call or heard a person with a speech disability. Nothing is online.
 
 ## 1. What it does
 
@@ -102,7 +102,7 @@ Health details leave the phone only if the person said yes. Every yes can be tak
 
 ## 6. Security and privacy
 
-- **Emergency numbers.** 100, 112 and the like are refused in three places: the app (`numbers.ts`), Kotlin (`Numbers.kt`) and the server (`relay.py`), and so are Uttar Pradesh's two long numbers. A test build texts and calls only the numbers on its list, and its reports are marked as a test on the web pages, which say "Simulated 112" unless both the app and the pages were built for production (D68). Only a build made with `EXPO_PUBLIC_BUILD=production` knows the real 112, and then only to open the dialer, or the messages app in states whose own service says it takes SMS. The person presses the last button.
+- **Emergency numbers.** 100, 112 and the like are refused in three places: the app (`numbers.ts`), Kotlin (`Numbers.kt`) and the server (`relay.py`), and so are Uttar Pradesh's two long numbers. A test build texts and calls only the numbers on its list. The one exception is the install file "Awaz Test", which reaches the contacts the person adds, and still no emergency number (D77). Reports from test builds are marked as a test on the web pages, which say "Simulated 112" unless both the app and the pages were built for production (D68). Only a build made with `EXPO_PUBLIC_BUILD=production` knows the real 112, and then only to open the dialer, or the messages app in states whose own service says it takes SMS. The person presses the last button.
 - **The link is the key.** 128 random bits. Whoever has it can read, ask and close. It is never logged, the web pages tell other sites only the site's name, and search engines are told to stay away.
 - **The web pages** may load scripts only from their own site and cannot be framed. Scripts written into the page are allowed, because Next.js needs them for pages made ahead of time.
 - **Dispatchers** have a name and a password of 12 characters or more. Ten wrong tries from one address in 15 minutes are the limit.
@@ -153,6 +153,7 @@ Health details leave the phone only if the person said yes. Every yes can be tak
 | Both web pages with the server, in a real browser | One script through a whole incident | Pass |
 | Every app screen, in a browser, three languages | Pictures looked at by eye | Done |
 | 25 app screens and states at 360 wide, ordinary and double text size, three languages; the caregiver page at 320 wide and double text size | A script: names, target sizes, overlaps, cut and broken words, keyboard focus | Faults found and fixed (D74). One screen, recording in Bengali at double size, has little room and scrolls |
+| "Awaz Test", the installed app on an Android 15 emulator | `scripts/try-app.py`: setup, refused emergency numbers, SMS, a call, a stopped call, the false alarm, an update that keeps everything | Pass. The emulator ends a call at once, so nothing during a call is shown |
 | GitHub, on every push | `.github/workflows/checks.yml` | Tests, a whole test build of the Android app, an unsigned and a signed release, the load test, and both server images started together behind Caddy and tried from outside |
 
 **Not shown by any of this:**
