@@ -13,6 +13,22 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 APP = "app.awaz.mobile"
+
+
+def sheet(folder: Path) -> None:
+    from PIL import Image
+
+    files, w, h, across = sorted(folder.glob("*.png")), 270, 600, 7
+    page = Image.new("RGB", (w * across, h * -(-len(files) // across)))
+    for n, f in enumerate(files):
+        page.paste(Image.open(f).convert("RGB").resize((w, h)), (n % across * w, n // across * h))
+    page.save(folder / "sheet.jpg", quality=70)
+
+
+if sys.argv[1] == "--sheet":
+    sheet(Path(sys.argv[2]))
+    raise SystemExit
+
 apk, out = sys.argv[1], Path(sys.argv[2])
 out.mkdir(exist_ok=True)
 shots = 0

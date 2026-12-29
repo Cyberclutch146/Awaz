@@ -69,6 +69,12 @@ jobs:
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 pictures/emulator.txt; exit 1; }
           python3 scripts/try-app.py awaz-test.apk pictures
+      - name: All pictures on one small sheet, in the log too for whoever can only read that
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 scripts/try-app.py --sheet pictures
+          echo "SHEET $(base64 -w0 pictures/sheet.jpg)"
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: pictures, path: pictures, if-no-files-found: ignore, retention-days: 30 }
