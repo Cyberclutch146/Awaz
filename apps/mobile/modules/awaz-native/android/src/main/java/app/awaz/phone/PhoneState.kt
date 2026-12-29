@@ -17,6 +17,12 @@ class PhoneState(private val context: Context) {
   )
 
   @Suppress("DEPRECATION")
+  fun appVersion(): String {
+    val app = context.packageManager.getPackageInfo(context.packageName, 0)
+    return "${context.applicationInfo.loadLabel(context.packageManager)} ${app.versionName} (${app.versionCode})"
+  }
+
+  @Suppress("DEPRECATION")
   private fun sim(): Boolean {
     val phone = context.getSystemService(TelephonyManager::class.java) ?: return false
     if (phone.simState == TelephonyManager.SIM_STATE_READY) return true

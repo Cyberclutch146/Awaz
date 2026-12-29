@@ -7,6 +7,7 @@ import { useLocale } from '../../theme/LocaleProvider';
 import { Banner, Button, Card, Chip, Group, Row, Screen, Text, TopBar } from '../../ui';
 import { FlowTop, StillThere } from './Flow';
 import { HeardStrip, MessageSign, useMark } from './Message';
+import { Obstacles } from './Obstacles';
 import { useSpeech } from './useSpeech';
 
 export function Confirm() {
@@ -49,6 +50,7 @@ export function Confirm() {
           </View>
       }
     >
+      <Obstacles />
       <MessageSign big report={report} caption={t('confirm.willSend')} marked={marked} />
 
       <Button

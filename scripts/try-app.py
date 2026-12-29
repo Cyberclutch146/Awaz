@@ -365,19 +365,27 @@ ok("the recordings are the same", new["takes"] == old["takes"] and len(new["take
 allowed = shell(f"dumpsys package {APP} | grep -E 'permission.(SEND_SMS|CALL_PHONE): granted'")
 ok("the permissions are still given", allowed.count("granted=true") == 2, allowed)
 
-# Without the permission to call, the screen says so and offers it, and the call then goes out.
-shell(f"am force-stop {APP}; pm revoke {APP} android.permission.CALL_PHONE")
+# Without the permissions to text and call, the screen says so and offers it, and the call then goes out.
+shell(f"am force-stop {APP}; pm revoke {APP} android.permission.CALL_PHONE; pm revoke {APP} android.permission.SEND_SMS")
 open_app()
 tap("Use pictures", scroll=True)
 tap("Ambulance", whole=False)
 tap("Chest pain", whole=False)
 tap("Done", whole=False)
-see("Your contacts get a real SMS")
-already = len(calls())
+see("Awaz is not allowed to use it")
+picture("told-before-send")
+already, written = len(calls()), len(texts())
 tap("Send")
 see("Awaz is not allowed to make phone calls", 30)
 picture("not-allowed-to-call")
-ok("no call without the permission", len(calls()) == already)
+ok("no call and no SMS without the permissions", len(calls()) == already and len(texts()) == written)
+ok("the screen does not call it a test", not find("This was a test", 1))
+tap("Fix this", scroll=True)
+tap("Allow")
+end = time.time() + 40
+while len(texts()) < written + 2 and time.time() < end:
+    time.sleep(1)
+ok("after allowing it the SMS go out by themselves", sorted(to for to, _ in texts()[written:]) == [A, B], texts()[written:])
 tap("Allow Phone calls", scroll=True)
 tap("Allow")
 picture("allowed-now")

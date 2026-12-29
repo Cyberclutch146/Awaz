@@ -11,6 +11,8 @@ declare class AwazNative extends NativeModule<Events> {
   inCall(): boolean;
   /** The same, but only over the SIM. */
   simCall(): boolean;
+  /** Name, version and build number of the installed app. */
+  appVersion(): string;
   phoneState(): { sim: boolean; airplane: boolean; batteryFree: boolean };
   /** Languages this phone can speak without internet, like "bn". */
   offlineVoices(): Promise<string[]>;

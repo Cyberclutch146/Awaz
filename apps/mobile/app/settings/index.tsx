@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useSpeech } from '../../src/screens/sos/useSpeech';
 import { API_URL, HAND_SMS, REAL_112 } from '../../src/lib/config';
+import { appVersion } from '../../src/lib/phone';
 import { useApp, useNumberName } from '../../src/state/AppState';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { Button, Choice, Group, Row, RowButton, Screen, Sheet, StatusRow, Text, TopBar } from '../../src/ui';
@@ -146,6 +147,12 @@ export default function Settings() {
       <View style={{ marginTop: space[32] }}>
         <Button variant="neutral" icon="alert-circle-outline" label={t('settings.delete')} onPress={() => setSheet('delete')} />
       </View>
+
+      {appVersion && (
+        <Text role="caption" tone="secondary">
+          {appVersion}
+        </Text>
+      )}
 
       <Sheet visible={sheet === 'language'} onClose={close} title={t('settings.language')}>
         <Choice<Locale>

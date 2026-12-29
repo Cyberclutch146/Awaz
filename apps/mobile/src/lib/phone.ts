@@ -33,6 +33,15 @@ const readPhone = (): Phone | null => {
   }
 };
 
+/** Like "Awaz Test 1.0.0-test (105)", as Android knows it. */
+export const appVersion = ((): string | null => {
+  try {
+    return AwazNative?.appVersion() ?? null;
+  } catch {
+    return null;
+  }
+})();
+
 export function useReadiness(go: (path: '/settings/code' | '/contacts?edit=1' | '/enroll/phrases' | '/consent?edit=1') => void) {
   const { locale } = useLocale();
   const { allowed, askFor, contacts, consent, isExample, code, codeWorks, checkCode } = useApp();

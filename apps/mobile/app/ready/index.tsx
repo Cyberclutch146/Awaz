@@ -5,6 +5,7 @@ import { useReadiness } from '../../src/lib/phone';
 import { useApp } from '../../src/state/AppState';
 import { useLocale } from '../../src/theme/LocaleProvider';
 import { Button, Choice, Group, RowButton, Screen, Sheet, StatusRow, Text, TopBar } from '../../src/ui';
+import { RestrictedHint } from '../../src/screens/sos/Obstacles';
 import { Headline } from '../../src/screens/sos/Sending';
 
 /** Everything that could stop a message, looked at before it matters. */
@@ -37,6 +38,7 @@ export default function Ready() {
             action={ok === false && fix ? { label: t('ready.fix'), onPress: fix } : undefined}
           />
         ))}
+        <RestrictedHint />
       </Group>
       <Group title={t('settings.region')}>
         <RowButton icon="map-outline" label={t(region ? `region.${region}` : 'region.none')} onPress={() => setChoosing(true)} />

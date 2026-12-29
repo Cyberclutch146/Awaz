@@ -2,13 +2,14 @@ import { onlyPretended, progress, reachedSomeone, space } from '@awaz/shared';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
-import { API_URL, HAND_SMS } from '../../lib/config';
+import { API_URL, HAND_SMS, REAL_CONTACTS } from '../../lib/config';
 import { useApp } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Banner, Button, Group, Icon, Row, Screen, Sheet, StatusRow, Text, TopBar, type IconName, type Tone } from '../../ui';
 import { Channels, FlowTop, PracticeStrip } from './Flow';
 import { EmergencyCall, RingCard } from './Calls';
 import { MessageSign } from './Message';
+import { Obstacles } from './Obstacles';
 import { SendYourself } from './SendYourself';
 
 /** The state in one glance: a picture, a word, and what it means. */
@@ -84,7 +85,7 @@ export function Sending() {
   const stuck = machine.state === 'retrying';
   const far = progress(machine.channels, helpers.some((h) => !h.pretend));
   const news = far === 'answered' ? 'answered' : far === 'arrived' ? 'arrived' : 'requested';
-  const title = t(pretended ? 'sending.pretendTitle' : delivered ? `sending.${news}` : stuck ? 'sending.trying' : 'sending.title');
+  const title = t(pretended ? (REAL_CONTACTS ? 'sending.nobodyTitle' : 'sending.pretendTitle') : delivered ? `sending.${news}` : stuck ? 'sending.trying' : 'sending.title');
 
   useEffect(() => {
     if (delivered) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -115,8 +116,9 @@ export function Sending() {
         icon={pretended ? 'test-tube' : delivered ? (news === 'requested' ? 'check' : 'check-circle') : stuck ? 'alert-circle' : 'arrow-up-circle-outline'}
         tone={pretended ? 'info' : delivered ? 'ok' : stuck ? 'warn' : 'info'}
         title={title}
-        hint={t(pretended ? 'sending.pretendHint' : delivered ? `sending.${news}Hint` : stuck ? 'sending.tryingHint' : 'sending.titleHint')}
+        hint={t(pretended ? (REAL_CONTACTS ? 'ready.contactsBad' : 'sending.pretendHint') : delivered ? `sending.${news}Hint` : stuck ? 'sending.tryingHint' : 'sending.titleHint')}
       />
+      <Obstacles sent />
       <RingCard />
       <EmergencyCall big />
       <Channels list={machine.channels} onSendYourself={() => setYourself(true)} />

@@ -1,6 +1,7 @@
 import { messageLines, onlyPretended, progress, space, type Message, type PhraseId, type StringKey } from '@awaz/shared';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { REAL_CONTACTS } from '../../lib/config';
 import { firstName, useApp, usePracticeQuestions, waitingQuestion, type OwnPhrase } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Card, Group, Icon, Row, Screen, Sheet, Text, Tile, TopBar, type IconName } from '../../ui';
@@ -87,7 +88,7 @@ export function Active() {
   const got = (channel: string) => machine.channels.some((c) => c.channel === channel && c.status === 'delivered' && !c.pretend);
   const called = machine.channels.find((c) => c.channel === 'caregiverCall')?.name;
   const pretended = !practice && onlyPretended(machine.channels);
-  const summary = pretended ? t('sending.pretendHint') : practice ? t('sending.practice') : [
+  const summary = pretended ? t(REAL_CONTACTS ? 'ready.contactsBad' : 'sending.pretendHint') : practice ? t('sending.practice') : [
     got('sms112') && t('active.smsDelivered'),
     got('caregiverCall') && t('active.called', { name: called ?? firstName(contacts) }),
   ].filter(Boolean).join(locale === 'en' ? '. ' : '। ');
@@ -116,7 +117,7 @@ export function Active() {
         ) : undefined
       }
     >
-      <Headline icon={pretended ? 'test-tube' : news === 'requested' ? 'check' : 'check-circle'} tone={pretended ? 'info' : 'ok'} title={t(pretended ? 'sending.pretendTitle' : `sending.${news}`)} hint={[clock(report.created_at), summary].filter(Boolean).join(' · ')} />
+      <Headline icon={pretended ? 'test-tube' : news === 'requested' ? 'check' : 'check-circle'} tone={pretended ? 'info' : 'ok'} title={t(pretended ? (REAL_CONTACTS ? 'sending.nobodyTitle' : 'sending.pretendTitle') : `sending.${news}`)} hint={[clock(report.created_at), summary].filter(Boolean).join(' · ')} />
 
       {coming !== '' && (
         <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: space[12] }}>

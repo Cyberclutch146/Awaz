@@ -2,6 +2,7 @@ import { onlyPretended, reachedSomeone } from '@awaz/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
+import { REAL_CONTACTS } from '../../lib/config';
 import { useApp } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Group, Row, Screen, Text } from '../../ui';
@@ -44,7 +45,7 @@ export function Ended() {
       />
       {farewell.length === 0 && (
         <Text>
-          {t(cancelled ? 'ended.cancelledBody' : practice ? 'practice.banner' : pretended ? 'sending.pretendHint' : !told ? 'ended.falseNobody' : !allTold ? 'ended.telling' : falseAlarm ? 'ended.falseBody' : 'ended.closedBody')}
+          {t(cancelled ? 'ended.cancelledBody' : practice ? 'practice.banner' : pretended ? (REAL_CONTACTS ? 'ended.falseNobody' : 'sending.pretendHint') : !told ? 'ended.falseNobody' : !allTold ? 'ended.telling' : falseAlarm ? 'ended.falseBody' : 'ended.closedBody')}
         </Text>
       )}
       {farewell.length > 0 && (
