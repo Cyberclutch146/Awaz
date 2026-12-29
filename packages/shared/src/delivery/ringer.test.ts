@@ -1,20 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChannelAttempt } from '../types';
+import type { ChannelAttempt, NotCalled } from '../types';
 import type { RelayCall } from './api';
 import { CannotSend } from './office';
-import { ASK_MS, createRinger, SOON_MS, type Ringing } from './ringer';
+import { ASK_MS, createRinger, NotMade, SOON_MS, type Ringing } from './ringer';
 
 const who = (name: string): RelayCall => ({ token: name, name, phone: '', language: 'bn', script: '' });
 const CALL_MS = 20_000;
 const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-function setup(call: (c: RelayCall) => 'rang' | 'pretend' | Error = () => 'rang') {
+function setup(call: (c: RelayCall) => 'rang' | 'pretend' | Error = () => 'rang', able: NotCalled | null = null) {
   const rung: string[] = [];
   const told: ChannelAttempt[] = [];
   let shown: Ringing | null = null;
   let toFront: (() => void) | null = null;
   const place = { front: true, back: () => { place.front = true; toFront?.(); } };
   const ringer = createRinger({
+    able: async () => able,
     call: async (c) => {
       const how = call(c);
       if (how instanceof Error) throw how;
@@ -114,5 +115,32 @@ describe('ringer', () => {
     none.ringer.start([who('Mitali')]);
     await later(600_000);
     expect(none.told.at(-1)).toEqual({ channel: 'caregiverCall', status: 'failed', name: 'Mitali' });
+  });
+
+  it('says at once that calls are not allowed, without a countdown', async () => {
+    const s = setup(undefined, 'notAllowed');
+    s.ringer.start([who('Mitali'), who('Ria')]);
+    await later(0);
+    expect(s.shown()).toEqual({ step: 'over', names: 'Mitali, Ria', why: 'notAllowed' });
+    expect(s.told).toEqual([{ channel: 'caregiverCall', status: 'failed', name: 'Mitali, Ria', why: 'notAllowed' }]);
+  });
+
+  it('never says "rang" about a call the phone did not start', async () => {
+    const s = setup(() => new NotMade('noStart'));
+    s.ringer.start([who('Mitali')]);
+    await later(600_000);
+    expect(s.told.at(-1)).toEqual({ channel: 'caregiverCall', status: 'failed', name: 'Mitali', why: 'noStart' });
+  });
+
+  it('says what it waits for while the phone is in another call', async () => {
+    const s = setup();
+    s.place.front = false;
+    s.ringer.start([who('Mitali')]);
+    await later(1_000);
+    expect(s.shown()).toEqual({ step: 'held', name: 'Mitali' });
+    s.ringer.stop();
+    s.place.back();
+    await later(60_000);
+    expect(s.rung).toEqual([]);
   });
 });

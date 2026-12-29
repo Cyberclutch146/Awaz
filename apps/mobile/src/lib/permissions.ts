@@ -53,8 +53,11 @@ export function usePermissions() {
 
   const ask = async (key: PermissionKey) => {
     if (allowed[key] === 'blocked') return Linking.openSettings();
+    const asked = Date.now();
     const answer = await all[key].ask().catch((): Allowance => 'no');
     setAllowed((before) => ({ ...before, [key]: answer }));
+    // Refused faster than anyone can read: Android showed no question, so the button would seem dead.
+    if (answer === 'blocked' && Date.now() - asked < 500) return Linking.openSettings();
   };
   return { allowed, ask };
 }

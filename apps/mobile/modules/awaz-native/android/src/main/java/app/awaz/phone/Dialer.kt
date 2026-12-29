@@ -18,19 +18,21 @@ class Dialer(private val context: Context) {
   private val main = Handler(Looper.getMainLooper())
   private val audio = context.getSystemService(AudioManager::class.java)
 
-  /** With a `script` the call goes on the speaker and the phone reads it out. `done` when the call is over. */
-  fun ring(to: String, script: String, language: String, done: () -> Unit) {
+  /** With a `script` the call goes on the speaker and the phone reads it out. `done` when the call is over, with whether one was seen at all. */
+  fun ring(to: String, script: String, language: String, done: (Boolean) -> Unit) {
     val number = Numbers.check(to)
     // A second call would put the first on hold, and the first may be to 112.
-    check(!inCall()) { "Already in a call" }
+    check(!simCall()) { "Already in a call" }
+    // Another app that holds the sound as in a call, or forgot to let go of it, is not this call.
+    val held = inCall()
     context.startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     val watch = CallWatch()
     val reader = if (script.isBlank()) null else Reader(script, language)
     main.postDelayed(object : Runnable {
       override fun run() {
-        if (watch.over(inCall())) {
+        if (watch.over(if (held) simCall() else inCall())) {
           reader?.stop()
-          return done()
+          return done(watch.talking > 0)
         }
         if (reader != null && watch.talking > 0) {
           // The phone switches its sound when the call connects and undoes an earlier choice, so ask a few times.
@@ -41,6 +43,9 @@ class Dialer(private val context: Context) {
       }
     }, 1_000)
   }
+
+  /** A call over the SIM, not one inside another app. */
+  fun simCall() = audio?.mode == AudioManager.MODE_IN_CALL
 
   fun inCall() = audio != null && audio.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
 

@@ -1,5 +1,5 @@
 // Rings the contacts from this phone, one after another, when no server does it. Knows nothing about React or the phone.
-import type { ChannelAttempt } from '../types';
+import type { ChannelAttempt, NotCalled } from '../types';
 import { pause, type RelayCall } from './api';
 import { CannotSend } from './office';
 
@@ -7,14 +7,26 @@ import { CannotSend } from './office';
 export const SOON_MS = 8_000;
 export const ASK_MS = 15_000;
 const ROUNDS = 2;
+/** Longer than this in front of a call, and the person is told what Awaz waits for. */
+const HELD_MS = 1_000;
+
+/** The phone was asked to call, and did not. */
+export class NotMade extends Error {
+  constructor(readonly why: NotCalled) {
+    super(why);
+  }
+}
 
 export type Ringing =
   | { step: 'soon' | 'ask'; name: string; until: number }
-  | { step: 'calling'; name: string }
+  /** `held`: the phone is in another call, and this one waits for its end. */
+  | { step: 'calling' | 'held'; name: string }
   /** Everyone was rung, or the person stopped it: both can be started again. */
-  | { step: 'over'; names: string };
+  | { step: 'over'; names: string; why?: NotCalled };
 
 export type RingerTools = {
+  /** What already now stops every one of these calls, so that nobody waits for a call that cannot come. */
+  able: (calls: RelayCall[]) => Promise<NotCalled | null>;
   /** Resolves when the call is over. The phone cannot tell whether anyone answered. */
   call: (call: RelayCall) => Promise<'rang' | 'pretend'>;
   /**
@@ -26,7 +38,7 @@ export type RingerTools = {
   tell: (attempt: ChannelAttempt) => void;
 };
 
-export function createRinger({ call, front, show, tell }: RingerTools) {
+export function createRinger({ able, call, front, show, tell }: RingerTools) {
   let calls: RelayCall[] = [];
   let run: AbortController | null = null;
   /** Cuts the wait on screen short. */
@@ -34,8 +46,14 @@ export function createRinger({ call, front, show, tell }: RingerTools) {
   let answer: boolean | null = null;
   let rung = new Set<string>();
 
-  const wait = async (what: 'soon' | 'ask', name: string, ms: number, signal: AbortSignal) => {
+  const clear = async (name: string, signal: AbortSignal) => {
+    const held = setTimeout(() => !signal.aborted && show({ step: 'held', name }), HELD_MS);
     await front(signal);
+    clearTimeout(held);
+  };
+
+  const wait = async (what: 'soon' | 'ask', name: string, ms: number, signal: AbortSignal) => {
+    await clear(name, signal);
     if (signal.aborted) return;
     step = new AbortController();
     const cut = () => step.abort();
@@ -48,14 +66,16 @@ export function createRinger({ call, front, show, tell }: RingerTools) {
   async function ringAll(signal: AbortSignal) {
     const cannot = new Set<RelayCall>();
     let pretend = false;
+    let why = await able(calls).catch(() => null);
+    if (signal.aborted) return;
     const mark = () => (pretend ? { pretend: true } : {});
-    for (let round = 0; round < ROUNDS; round++) {
+    for (let round = 0; round < ROUNDS && why !== 'notAllowed'; round++) {
       for (const c of calls) {
         if (cannot.has(c)) continue;
         tell({ channel: 'caregiverCall', status: 'queued', name: c.name });
         await wait('soon', c.name, SOON_MS, signal);
         // The person may have gone to another app during the countdown.
-        await front(signal);
+        await clear(c.name, signal);
         if (signal.aborted) return;
         show({ step: 'calling', name: c.name });
         tell({ channel: 'caregiverCall', status: 'sending', name: c.name });
@@ -64,6 +84,7 @@ export function createRinger({ call, front, show, tell }: RingerTools) {
         } catch (error) {
           // No permission or no usable number will not get better in the second round. A busy line may.
           if (error instanceof CannotSend) cannot.add(c);
+          why = error instanceof NotMade ? error.why : why;
           if (signal.aborted) return;
           continue;
         }
@@ -79,8 +100,8 @@ export function createRinger({ call, front, show, tell }: RingerTools) {
       }
     }
     const names = (rung.size ? [...rung] : calls.map((c) => c.name)).join(', ');
-    tell({ channel: 'caregiverCall', status: 'failed', name: names, ...(rung.size && { rang: true }), ...mark() });
-    show({ step: 'over', names });
+    tell({ channel: 'caregiverCall', status: 'failed', name: names, ...(rung.size ? { rang: true } : why && { why }), ...mark() });
+    show({ step: 'over', names, ...(!rung.size && why && { why }) });
   }
 
   const begin = () => {

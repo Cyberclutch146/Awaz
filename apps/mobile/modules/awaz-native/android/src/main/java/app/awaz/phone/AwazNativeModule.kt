@@ -21,12 +21,13 @@ class AwazNativeModule : Module() {
       }
     }
 
-    // Resolves when the call is over. `script` is empty when nothing may be said aloud.
+    // Resolves when the call is over, with whether the phone was in a call at all. `script` is empty when nothing may be said aloud.
     AsyncFunction("ring") { to: String, script: String, language: String, promise: Promise ->
-      Dialer(context).ring(to, script, language) { promise.resolve(null) }
+      Dialer(context).ring(to, script, language) { promise.resolve(it) }
     }
 
     Function("inCall") { Dialer(context).inCall() }
+    Function("simCall") { Dialer(context).simCall() }
     Function("phoneState") { PhoneState(context).read() }
     AsyncFunction("offlineVoices") { promise: Promise -> PhoneState(context).offlineVoices { promise.resolve(it) } }
     Function("openBatterySettings") { PhoneState(context).openBatterySettings() }

@@ -62,7 +62,7 @@ export type Ears = {
   onHelper: (helper: Helper) => void;
   /** A dispatcher has the report in hand. */
   onTaken: () => void;
-  /** No server will ring the contacts, so this phone has to. Comes once, after every message has had its first try. */
+  /** No server will ring the contacts, so this phone has to. Comes once, after every message has had its first try or ten seconds. */
   onRing: (calls: RelayCall[]) => void;
   /** Someone with the link ended the incident on the live page. */
   onPageClosed: () => void;
@@ -77,6 +77,8 @@ const LONGEST_WAIT_MS = 60_000;
 const KEEP_ENDED_MS = 24 * 3600_000;
 /** After this many silences the message counts as sent, or everyone would get it again and again. */
 const SILENCES = 2;
+/** A message without an answer from the phone holds the calls back no longer than this. */
+const CALL_ANYWAY_MS = 10_000;
 
 export function createOffice(tools: Tools) {
   const packets: Packet[] = [];
@@ -99,6 +101,9 @@ export function createOffice(tools: Tools) {
     private refused = false;
     /** The contacts the server wrote to, because this phone could not. */
     private byServer: ChannelAttempt | null = null;
+
+    private patience: ReturnType<typeof setTimeout> | null = null;
+    private late = false;
 
     constructor(readonly p: Packet, private ears: Ears | null) {}
 
@@ -180,6 +185,7 @@ export function createOffice(tools: Tools) {
     }
 
     halt() {
+      if (this.patience) clearTimeout(this.patience);
       this.stop.abort();
       this.nudge.abort();
     }
@@ -193,7 +199,13 @@ export function createOffice(tools: Tools) {
       if (p.page === 'made' && !this.noRelay) return;
       if (p.page === 'waiting' && tools.api && !this.noRelay) return;
       // A call can hold a message up, so every message goes first.
-      if (p.readers.some((r) => r.state === 'waiting' && !this.tried.has(r))) return;
+      if (!this.late && p.readers.some((r) => r.state === 'waiting' && !this.tried.has(r))) {
+        this.patience ??= setTimeout(() => {
+          this.late = true;
+          this.ring();
+        }, CALL_ANYWAY_MS);
+        return;
+      }
       const { calls } = p;
       p.calls = [];
       p.rungHere = true;

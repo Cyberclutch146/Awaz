@@ -5,10 +5,12 @@ type Events = { onSmsArrived: (report: { incident: string; to: string }) => void
 declare class AwazNative extends NativeModule<Events> {
   /** Resolves when every part has left the phone. Rejects when it did not, for example without a signal. */
   sendSms(to: string, text: string, incident: string): Promise<void>;
-  /** Rings a contact and resolves when the call is over. An empty script says nothing aloud. */
-  ring(to: string, script: string, language: string): Promise<void>;
+  /** Rings a contact and resolves when it is over, with whether the phone was in a call at all. An empty script says nothing aloud. */
+  ring(to: string, script: string, language: string): Promise<boolean>;
   /** Whether the phone is in any call, also one that Awaz did not start. */
   inCall(): boolean;
+  /** The same, but only over the SIM. */
+  simCall(): boolean;
   phoneState(): { sim: boolean; airplane: boolean; batteryFree: boolean };
   /** Languages this phone can speak without internet, like "bn". */
   offlineVoices(): Promise<string[]>;

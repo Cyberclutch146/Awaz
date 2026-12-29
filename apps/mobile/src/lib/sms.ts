@@ -1,6 +1,6 @@
-import { CannotSend, emergencyNumber, MaybeSent, mayContact, type RegionId } from '@awaz/shared';
+import { CannotSend, emergencyNumber, MaybeSent, mayContact, NotMade, type NotCalled, type RegionId, type RelayCall } from '@awaz/shared';
 import { sendSMSAsync } from 'expo-sms';
-import { Linking, PermissionsAndroid } from 'react-native';
+import { AppState, Linking, PermissionsAndroid } from 'react-native';
 import AwazNative from '../../modules/awaz-native';
 import { HAND_SMS, MAY_CONTACT, PRETEND, REAL_112, SIMULATED_112 } from './config';
 
@@ -31,12 +31,30 @@ export async function sendSms(to: string, text: string, incident: string): Promi
 export const onArrived = (hear: (incident: string, to: string) => void) =>
   AwazNative?.addListener('onSmsArrived', ({ incident, to }) => hear(incident, to));
 
+const mayCall = () => PermissionsAndroid.check('android.permission.CALL_PHONE');
+
+/** Whether there is a point in counting down at all. */
+export const ableToRing = async (calls: RelayCall[]): Promise<NotCalled | null> =>
+  AwazNative && calls.some((c) => mayContact(c.phone, MAY_CONTACT)) && !(await mayCall()) ? 'notAllowed' : null;
+
 /** Rings one contact from the SIM, and resolves when the call is over. An empty script says nothing aloud. */
 export async function ring(to: string, script: string, language: string): Promise<'rang' | 'pretend'> {
   const number = mayContact(to, MAY_CONTACT);
   if (!number && PRETEND) return pretend(4000);
-  if (!number || !AwazNative || !(await PermissionsAndroid.check('android.permission.CALL_PHONE'))) throw new CannotSend();
-  await AwazNative.ring(number, script, language);
+  if (!number || !AwazNative || !(await mayCall())) throw new CannotSend();
+  // Some phones do not show an app that they are in a call. Then what covered Awaz was most likely the call.
+  let covered = false;
+  const look = AppState.addEventListener('change', (state) => (covered ||= state === 'background'));
+  let seen = false;
+  try {
+    seen = await AwazNative.ring(number, script, language);
+  } finally {
+    look.remove();
+  }
+  if (seen) return 'rang';
+  const { airplane, sim } = AwazNative.phoneState();
+  if (airplane || !sim) throw new NotMade(airplane ? 'airplane' : 'noSim');
+  if (!covered) throw new NotMade('noStart');
   return 'rang';
 }
 
@@ -44,6 +62,15 @@ export async function ring(to: string, script: string, language: string): Promis
 export const inCall = () => {
   try {
     return AwazNative?.inCall() ?? false;
+  } catch {
+    return false;
+  }
+};
+
+/** The same, but only over the SIM: an app may hold the sound as in a call long after its own call. */
+export const simCall = () => {
+  try {
+    return AwazNative?.simCall() ?? false;
   } catch {
     return false;
   }

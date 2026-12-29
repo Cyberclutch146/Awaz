@@ -13,6 +13,9 @@ export type Candidate = { phraseId: PhraseId; confidence: number };
 export type Channel = 'sms112' | 'caregiverCall' | 'caregiverSms' | 'incidentPage' | 'call112';
 
 /** For a message `delivered` means that it left this phone; for a call, that somebody answered. See `statusKey`. */
+/** `noStart`: Android was asked, and no call began. */
+export type NotCalled = 'notAllowed' | 'noSim' | 'airplane' | 'noStart';
+
 export type ChannelAttempt = {
   channel: Channel;
   status: 'queued' | 'sending' | 'delivered' | 'retrying' | 'failed';
@@ -27,6 +30,8 @@ export type ChannelAttempt = {
   server?: boolean;
   /** The phone rang them, and nobody is known to have answered. */
   rang?: boolean;
+  /** Why a call was not made. */
+  why?: NotCalled;
   /** The server did not take this phone's code. */
   refused?: boolean;
   /** Who it is about, when that is not simply the first contact. */

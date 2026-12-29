@@ -21,7 +21,7 @@ const packet = (more: Partial<Packet> = {}): Packet => ({
 });
 
 type Sent = { to: string; text: string };
-function setup({ sms, online = true, relay = false, needs, code = '' }: { sms?: (to: string, tries: number) => 'sent' | 'pretend' | Error; online?: boolean; relay?: boolean; needs?: string; code?: string } = {}) {
+function setup({ sms, online = true, relay = false, needs, code = '' }: { sms?: (to: string, tries: number) => 'sent' | 'pretend' | Error | Promise<'sent'>; online?: boolean; relay?: boolean; needs?: string; code?: string } = {}) {
   const sent: Sent[] = [];
   const tries: Record<string, number> = {};
   const events: PhoneEvent[] = [];
@@ -54,7 +54,7 @@ function setup({ sms, online = true, relay = false, needs, code = '' }: { sms?: 
     api,
     sms: async (to, text) => {
       tries[to] = (tries[to] ?? 0) + 1;
-      const result = sms?.(to, tries[to]) ?? 'sent';
+      const result = await (sms?.(to, tries[to]) ?? 'sent');
       if (result instanceof Error) throw result;
       sent.push({ to, text });
       return result;
@@ -95,6 +95,17 @@ describe('office', () => {
     );
     await later(60_000);
     expect(s.sent).toHaveLength(3);
+  });
+
+  it('a message the phone says nothing about holds the calls back for ten seconds and no longer', async () => {
+    const s = setup({ online: false, sms: () => new Promise(() => {}) });
+    s.office.send(packet({ calls: [{ token: 't', name: 'Mitali', phone: '+919800000001', language: 'en', script: 's' }] }), s.ears);
+    await later(9_000);
+    expect(s.rung).toEqual([]);
+    await later(2_000);
+    expect(s.rung).toEqual([['Mitali']]);
+    await later(60_000);
+    expect(s.rung).toHaveLength(1);
   });
 
   it('without a code that works still writes to everyone and rings them, and says why there is no page', async () => {

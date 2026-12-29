@@ -14,7 +14,7 @@ import { useLocation, worthTelling } from '../lib/location';
 import { office, operator } from '../lib/office';
 import { erasePages, finishErasing, pagesToErase, rememberPage } from '../lib/pages';
 import { usePermissions, type Allowance } from '../lib/permissions';
-import { canSendByHand, inCall, openEmergencyCall, ring } from '../lib/sms';
+import { ableToRing, canSendByHand, inCall, openEmergencyCall, ring, simCall } from '../lib/sms';
 import { canRecognise, dropPhrase, eraseEverything, forgetSaid, learnFrom, loadVoice, TAKES, useEnrolment, type Enrolment, type OwnId } from '../speech/voice';
 import { useLocale } from '../theme/LocaleProvider';
 import { useCode } from './useCode';
@@ -117,10 +117,13 @@ const example: Saved = {
 };
 const MAX_HISTORY = 50;
 const firstOf = (c: Contact) => c.name.trim().split(/\s+/)[0];
+const OTHER_APP_MS = 20_000;
 /** Resolves when Awaz is on screen and the phone is in no call, so that nothing Awaz starts puts a call to 112 on hold. */
 const free = async (signal: AbortSignal) => {
   await onScreen(signal);
-  while (!signal.aborted && inCall()) {
+  const since = Date.now();
+  // A call inside another app holds it back only for a while. Some apps never let go of the sound.
+  while (!signal.aborted && inCall() && (simCall() || Date.now() - since < OTHER_APP_MS)) {
     await pause(1500, signal);
     await onScreen(signal);
   }
@@ -264,6 +267,7 @@ function useAppValue() {
   // eslint-disable-next-line react-hooks/refs
   const [ringer] = useState(() =>
     createRinger({
+      able: ableToRing,
       call: (c) => {
         const { settings: s, quiet: q, report: r } = now.current;
         return ring(c.phone, s.sayInCall && !q && r ? relayScript(c.language as Locale, r, false) : '', `${c.language}-IN`);

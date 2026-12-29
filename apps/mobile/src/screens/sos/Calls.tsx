@@ -1,8 +1,8 @@
 // Calls: to the emergency number, which the person starts, and to the contacts, which Awaz makes one after another.
-import { space } from '@awaz/shared';
+import { space, statusKey } from '@awaz/shared';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
-import { REAL_112, SIMULATED_112 } from '../../lib/config';
+import { REAL_112, REAL_CONTACTS, SIMULATED_112 } from '../../lib/config';
 import { useApp, useNumberName } from '../../state/AppState';
 import { useLocale } from '../../theme/LocaleProvider';
 import { Button, Card, Text } from '../../ui';
@@ -12,11 +12,13 @@ export function EmergencyCall({ big }: { big?: boolean }) {
   const { t } = useLocale();
   const { callEmergency, practice } = useApp();
   const number = useNumberName();
+  // Where the contacts are real and this call is not, it must not look like the one to press.
+  const loud = big && !REAL_CONTACTS;
   return (
     <View style={{ gap: space[4] }}>
       <Button
-        variant={big ? 'action' : 'neutral'}
-        size={big ? 'emergency' : 'standard'}
+        variant={loud ? 'action' : 'neutral'}
+        size={loud ? 'emergency' : 'standard'}
         icon="phone"
         label={t('emergency.call', { number })}
         disabled={practice}
@@ -45,13 +47,15 @@ function useSecondsTo(until: number) {
 /** Who is being called. Every step can be stopped with one big button. */
 export function RingCard() {
   const { t } = useLocale();
-  const { ringing } = useApp();
+  const { ringing, allowed, askFor } = useApp();
   const ringer = useRingButtons();
   const said = !ringing
     ? ''
     : ringing.step === 'calling'
       ? t('ring.calling', { name: ringing.name })
-      : ringing.step === 'ask'
+      : ringing.step === 'held'
+        ? t('ring.held')
+        : ringing.step === 'ask'
         ? t('ring.ask', { name: ringing.name })
         : '';
   useEffect(() => {
@@ -59,6 +63,21 @@ export function RingCard() {
   }, [said]);
 
   if (!ringing) return null;
+  if (ringing.step === 'over' && ringing.why) {
+    const ask = ringing.why === 'notAllowed' && allowed.phone !== 'yes';
+    return (
+      <Card>
+        <Text role="title" weight={700}>
+          {t(statusKey({ channel: 'caregiverCall', status: 'failed', why: ringing.why }))}
+        </Text>
+        <Button
+          icon={ask ? 'phone' : 'phone-refresh'}
+          label={ask ? t('permissions.allowName', { name: t('permissions.phone') }) : t('ring.again')}
+          onPress={ask ? () => void askFor('phone') : ringer.again}
+        />
+      </Card>
+    );
+  }
   if (ringing.step === 'over') return <Button variant="neutral" icon="phone-refresh" label={t('ring.again')} onPress={ringer.again} />;
   if (ringing.step === 'soon') return <Soon key={ringing.until} name={ringing.name} until={ringing.until} />;
   return (
