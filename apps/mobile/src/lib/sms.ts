@@ -2,10 +2,10 @@ import { CannotSend, emergencyNumber, MaybeSent, mayContact, type RegionId } fro
 import { sendSMSAsync } from 'expo-sms';
 import { Linking, PermissionsAndroid } from 'react-native';
 import AwazNative from '../../modules/awaz-native';
-import { HAND_SMS, MAY_CONTACT, PRETEND, REAL_112, SIMULATED_112 } from './config';
+import { HAND_SMS, MAY_CONTACT, PRETEND, REAL_112, SIMULATED_112, TRY } from './config';
 
-/** Whether this build can call by itself: Android, and not in Expo Go. */
-export const callsByItself = AwazNative !== null;
+/** Whether this build can call by itself: Android, not in Expo Go, and not the one that is only for looking. */
+export const callsByItself = AwazNative !== null && !TRY;
 export const sendsByItself = callsByItself && !HAND_SMS;
 
 const pretend = (ms = 1200) => new Promise<'pretend'>((done) => setTimeout(() => done('pretend'), ms));

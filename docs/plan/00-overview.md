@@ -81,6 +81,7 @@ Written 2026-12-08 from `Emergency_Voice_Bridge_PRD.md` and an interview with th
 | D73 | **The app icon is a draft** in the picture's own shapes: the hill, the lit window, the disc. Drawn by `scripts/draw-icon.py`. | 2026-12-28 |
 | D74 | **Large headings stop growing at 48 sp.** Everything else follows the phone's text size up to double. At double size on a small phone "Listening" and "emergency" broke in the middle of the word. | 2026-12-28 |
 | D75 | **Consent can be taken back.** Settings has "What Awaz may use". Location and health details switch off at once; the message then has the home address, or no health card. Taking back the voice asks once and deletes the recordings. Sending cannot be switched off by itself, because nothing would be left: the app says so and points to "Delete everything". Before this, a yes was for good, which the data protection rules do not allow. | 2026-12-28 |
+| D76 | **"Awaz Test", an install file for looking at the app on a phone.** Asked for by the owner. `EXPO_PUBLIC_BUILD=try` gives a release that works alone, without a computer. It has no permission to send SMS, to call or to reach the internet, so Android itself lets nothing out; sending is shown as "Test only". GitHub builds it, signs it with a key made up there, installs that same file on an emulator and goes through setup and one SOS (`.github/workflows/test-app.yml`). The file hangs on that run for 30 days. | 2026-12-29 |
 
 Add a row here whenever an interview settles something new.
 ## PRD corrections (D8)

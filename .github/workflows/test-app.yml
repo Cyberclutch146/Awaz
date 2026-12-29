@@ -1,0 +1,75 @@
+# "Awaz Test": an install file to look at the app on a phone (D76). It cannot text, call or reach the internet.
+# The very file that is handed out is first installed on an emulator, set up, and taken through one SOS.
+name: test app
+on:
+  push:
+    branches-ignore: [master]
+    paths: ['apps/mobile/**', 'packages/shared/**', 'pnpm-lock.yaml', 'scripts/try-app.py', '.github/workflows/test-app.yml']
+permissions:
+  contents: read
+concurrency:
+  group: test-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { EXPO_PUBLIC_BUILD: try, AWAZ_VERSION: 1.0.0-test }
+    steps:
+      - uses: actions/checkout@v7
+      # The same source gives the same file, signed with the same made-up key.
+      - id: before
+        uses: actions/cache/restore@v5
+        with:
+          path: awaz-test.apk
+          key: awaz-test-${{ hashFiles('apps/mobile/**', 'packages/shared/**', 'pnpm-lock.yaml') }}
+      - if: steps.before.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v6
+      - if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build it
+        if: steps.before.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          cd apps/mobile
+          npx expo prebuild --platform android --no-install
+          export AWAZ_KEYSTORE=$RUNNER_TEMP/made-up.jks AWAZ_KEYSTORE_PASSWORD=only-for-this-file AWAZ_KEY_ALIAS=awaz
+          keytool -genkeypair -keystore "$AWAZ_KEYSTORE" -storepass "$AWAZ_KEYSTORE_PASSWORD" -alias awaz -keyalg RSA -validity 3650 -dname CN=awaz-test
+          # arm for phones, new and old; x86_64 for the emulator below, so that it can try this same file.
+          (cd android && ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 -Pexpo.useLegacyPackaging=true)
+          mv android/app/build/outputs/apk/release/app-release.apk ../../awaz-test.apk
+      - name: Look inside
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ls -l awaz-test.apk; sha256sum awaz-test.apk
+          "$tools/apksigner" verify --print-certs awaz-test.apk | grep CN=awaz-test
+          "$tools/aapt2" dump badging awaz-test.apk | tee badging.txt | grep -E '^(package|sdkVersion|targetSdk|minSdk|uses-permission|application-label:|native-code)'
+          if grep -qE "permission\.(SEND_SMS|CALL_PHONE|INTERNET|READ_SMS|CALL_PRIVILEGED)'|application-debuggable" badging.txt; then exit 1; fi
+          unzip -l awaz-test.apk | grep assets/index.android.bundle
+      - if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: awaz-test.apk
+          key: ${{ steps.before.outputs.cache-primary-key }}
+      - name: Install it on an emulator, set it up and send one SOS
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin; image='system-images;android-35;google_apis;x86_64'
+          yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.txt 2>&1 &
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          python3 scripts/try-app.py awaz-test.apk pictures
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: pictures, path: pictures, if-no-files-found: ignore, retention-days: 30 }
+      - name: The file for the phone
+        uses: actions/upload-artifact@v7
+        with: { path: awaz-test.apk, archive: false, retention-days: 30 }
