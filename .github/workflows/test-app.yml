@@ -60,12 +60,14 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          # The two tools do not agree by themselves on where phones are kept.
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME" pictures
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin; image='system-images;android-35;google_apis;x86_64'
           yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.txt 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > pictures/emulator.txt 2>&1 &
           export PATH=$ANDROID_HOME/platform-tools:$PATH
-          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 pictures/emulator.txt; exit 1; }
           python3 scripts/try-app.py awaz-test.apk pictures
       - if: always()
         uses: actions/upload-artifact@v7
